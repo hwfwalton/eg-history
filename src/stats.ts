@@ -15,6 +15,7 @@ import {
   type Milestone,
   type NextSession,
   type OverdueGame,
+  type RecentSession,
   type SessionRow,
   type SessionView,
   type Slice,
@@ -89,6 +90,7 @@ export function buildHistory(input: HistoryInput): HistoryData {
     styles: (slices[0]?.styles ?? []).map((count) => count.style),
     overdue: overdueGames(games),
     milestones: findMilestones(entries),
+    recent: recentSessions(entries, input.today),
     ...(input.next && { next: input.next }),
     notes: [...(input.notes ?? []), ...(unstyled.length > 0 ? [unstyledNote(unstyled)] : [])],
   };
@@ -513,6 +515,30 @@ function findMilestones(entries: Entry[]): Milestone[] {
     if (entry !== first) milestones.push(milestone(entry, entry.view.session ?? ''));
   }
   return milestones;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The last sessions
+// ---------------------------------------------------------------------------------------------
+
+const RECENT_COUNT = 2;
+
+/**
+ * The last Played sessions that name a game, newest first. A row dated after today (a typo in the
+ * year, or a session the bot already knows about) isn't one of them.
+ */
+function recentSessions(entries: Entry[], today: string): RecentSession[] {
+  return entries
+    .filter((entry) => isPlayed(entry) && entry.view.games.length > 0 && entry.view.date <= today)
+    .slice(-RECENT_COUNT)
+    .reverse()
+    .map(({ view }) => ({
+      ...view,
+      games: view.games.map((game) => ({ ...game })),
+      planned: [...view.planned],
+      styles: [...view.styles],
+      daysAgo: daysBetween(view.date, today),
+    }));
 }
 
 // ---------------------------------------------------------------------------------------------

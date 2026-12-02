@@ -95,6 +95,11 @@ export interface HistoryData {
   overdue: OverdueGame[];
   /** The first session and each numbered session divisible by 50 (EG50, EG100, …), oldest first. */
   milestones: Milestone[];
+  /**
+   * The last two Played sessions that name a game, newest first, for the "last session" card. Rows
+   * dated after `today` are left out.
+   */
+  recent: RecentSession[];
   /** The upcoming session, from next.json (which the bot keeps up to date). Missing when it isn't known. */
   next?: NextSession;
   /** Problems reading the files, rows dated after today, and games with no style. */
@@ -124,6 +129,23 @@ export interface SessionView {
   styles: string[];
   /** True for rows the bot added from an announcement (see AUTO_SOURCE). */
   auto: boolean;
+}
+
+/** One of the last sessions (HistoryData.recent): its row, with art for its games when there is some. */
+export interface RecentSession extends SessionView {
+  games: { name: string; play: number; art?: GameArt }[];
+  /** Whole days from the session to `today`. */
+  daysAgo: number;
+}
+
+/**
+ * A game's box art on Steam (art.ts): the 460×215 header, or its main capsule when it has no header.
+ * Only ever an https address on Steam's image server.
+ */
+export interface GameArt {
+  src: string;
+  /** The same image at twice the size, for sharp screens. */
+  src2x?: string;
 }
 
 export interface GameView {

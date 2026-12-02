@@ -5,8 +5,8 @@
 # Usage: scripts/screenshot.sh <url> <out.png> [width=1280] [height=900]
 #   e.g. scripts/screenshot.sh "http://127.0.0.1:8480/?theme=dark#weeks" /tmp/weeks.png
 # - ?theme=light or ?theme=dark forces the theme; ?range=2024 picks a range; #<section id> scrolls to a
-#   section (ids: header, range, numbers, most-played, styles, cost, modes, overdue, play-history, years,
-#   styles-by-year, weeks, milestones, sessions, games, notes).
+#   section (ids: header, range, numbers, last-session, most-played, styles, cost, modes, overdue,
+#   play-history, years, styles-by-year, weeks, milestones, sessions, games, notes).
 # - The window is the viewport, not the whole page: shoot sections one at a time.
 # - Headless Chrome won't go narrower than 500px: a smaller width is a 500px layout cropped on the right.
 #   Check phone widths in a real browser instead.

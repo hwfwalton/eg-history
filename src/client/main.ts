@@ -10,6 +10,7 @@ import { costCard, modesCard, mostPlayedCard, stylesCard, yearsCard } from './ch
 import { ALL_KEY, gamesByName, pickSlice, sessionIndex, sessionsIn } from './data.ts';
 import { button, h } from './dom.ts';
 import { playHistoryCard, stylesByYearCard, weeksCard } from './grids.ts';
+import { lastSessionCard } from './latest.ts';
 import { fillFooter, fillHeader, milestonesCard, mountRangeBar, numbersSection, overdueCard } from './page.ts';
 import { gamesCard, sessionsCard } from './tables.ts';
 import { initTheme, themeControl } from './theme.ts';
@@ -84,6 +85,7 @@ function draw(app: HTMLElement, data: HistoryData): void {
   const sessions = sessionsCard(ctx);
   const sections: Section[] = [
     numbersSection(ctx),
+    lastSessionCard(ctx),
     mostPlayedCard(ctx),
     stylesCard(ctx),
     costCard(),

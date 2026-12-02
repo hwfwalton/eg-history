@@ -6,6 +6,7 @@
 // while, so a busy page doesn't re-read the files on every request.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { type ArtLookup, withArt } from './art.ts';
 import { NEXT_FILE, parseNext } from './next.ts';
 import { parseGames, parseSessions } from './record.ts';
 import { buildHistory } from './stats.ts';
@@ -21,6 +22,8 @@ export interface HistoryStoreOptions {
   title: string;
   /** IANA timezone of the schedule: decides what "today" is. */
   timezone: string;
+  /** Looks up box art for the games of the last sessions (art.ts). Without it, the page draws stand-ins. */
+  art?: ArtLookup;
   /** How long computed data is reused before the files are read again. */
   maxAgeMs?: number;
   now?: () => Date;
@@ -62,7 +65,7 @@ export function createHistoryStore(options: HistoryStoreOptions): HistoryStore {
     }
     const next = await readNext(join(dir, NEXT_FILE), today);
 
-    return buildHistory({
+    const data = buildHistory({
       title,
       now: at,
       today,
@@ -72,6 +75,7 @@ export function createHistoryStore(options: HistoryStoreOptions): HistoryStore {
       notes,
       ...(next && { next }),
     });
+    return withArt(data, options.art);
   }
 
   return {

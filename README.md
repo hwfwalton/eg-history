@@ -1,7 +1,7 @@
 # eg-history
 
-A web page with the record of a community's weekly game night: the most played games, favourites that are
-due a return, styles of game by year, every week at a glance, and searchable tables of every session and
+A web page with the record of a community's weekly game night: what was played last time, the most played
+games, favourites that are due a return, styles of game by year, every week at a glance, and searchable tables of every session and
 game. It is served from a folder of plain files (two CSV files and an optional `next.json`) by a small
 Node server with no dependencies, written in TypeScript all the way to the page's own script, with no build
 step (the server strips the types). The record is kept up to date by
@@ -179,6 +179,20 @@ a reverse proxy), list the name in `ALLOWED_HOSTS`. Requests under any other nam
 web page elsewhere from reading this one through a domain it controls that it points at your network
 (DNS rebinding). The server only answers `GET` and `HEAD` for its own fixed set of files, and sends a strict
 Content Security Policy.
+
+### Game art from Steam
+
+The "Last session" card (shown with All time, Last 12 months and the current year) shows the box art of
+the last session's games. For a game whose `Link` in `games.csv` is a Steam store page
+(`https://store.steampowered.com/app/<id>/`), the server asks Steam's public store API for the image's
+address (no key needed), keeps the answer for a day, and the visitor's browser loads the image from
+Steam's image server (`shared.akamai.steamstatic.com`, the one outside address the page's Content
+Security Policy allows). Any other game, or a Steam game when Steam doesn't answer within a few seconds,
+gets a tile with its initials instead (the page never waits on Steam for more than a moment; art that
+arrives later shows from the next load). What this sends outside: the server tells
+`api.steampowered.com` the app ids of the last sessions' Steam games, and visitors' browsers load the
+images from Steam's image server, which sees their IP address like any image host (but not the page they
+came from: no referrer is sent).
 
 ## License
 
