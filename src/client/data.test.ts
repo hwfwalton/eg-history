@@ -6,6 +6,7 @@ import {
   freeShare,
   gamesByName,
   inRange,
+  initials,
   inSlice,
   matchesGame,
   matchesGameName,
@@ -17,8 +18,11 @@ import {
   safeHref,
   sessionIndex,
   sessionsIn,
+  showsLastSession,
+  siteName,
   sortGames,
   subtitle,
+  tintSlot,
   weekGrid,
   weekKey,
   yearsIn,
@@ -310,6 +314,7 @@ describe('the header', () => {
     styles: [],
     overdue: [],
     milestones: [],
+    recent: [],
     notes: [],
   };
 
@@ -330,5 +335,52 @@ describe('the header', () => {
     expect(nextSessionText({ date: '2026-11-28', start: '10:30am', status: 'unannounced', games: [] }, 'PT')).toBe(
       'Next session: Sat, Nov 28 at 10:30am PT · game not announced yet',
     );
+  });
+});
+
+describe('the last session card', () => {
+  it('goes with the ranges that reach up to today', () => {
+    const today = '2026-12-02';
+    expect(showsLastSession(slice('all', 'All time', '2020-06-13', '2026-11-28'), today)).toBe(true);
+    expect(showsLastSession(slice('recent', 'Last 12 months', '2025-12-06', '2026-11-28'), today)).toBe(true);
+    expect(showsLastSession(slice('2026', '2026', '2026-01-03', '2026-11-28'), today)).toBe(true);
+    expect(showsLastSession(slice('2025', '2025', '2025-01-04', '2025-12-27'), today)).toBe(false);
+    expect(showsLastSession(slice('2020', '2020', '2020-06-13', '2020-12-19'), today)).toBe(false);
+  });
+
+  it('follows the year of today, not of the last session', () => {
+    // On New Year's Day the new year has no sessions yet, so it has no range: last year's isn't "this year".
+    expect(showsLastSession(slice('2026', '2026', '2026-01-03', '2026-12-26'), '2027-01-01')).toBe(false);
+    expect(showsLastSession(slice('2027', '2027', '2027-01-02', '2027-01-02'), '2027-01-03')).toBe(true);
+  });
+
+  it('gives a game with no art its initials', () => {
+    expect(initials('One-armed robber')).toBe('OR');
+    expect(initials('Plucked')).toBe('P');
+    expect(initials('skribbl.io')).toBe('S');
+    expect(initials('007: Nightfire')).toBe('0N');
+    expect(initials('  among   us  ')).toBe('AU');
+    expect(initials('Élan Vital Extra')).toBe('ÉV');
+    expect(initials('— ? —')).toBe('');
+    expect(initials('')).toBe('');
+  });
+
+  it('names where a game’s link goes', () => {
+    expect(siteName('https://store.steampowered.com/app/2551020/')).toBe('Steam');
+    expect(siteName('https://skribbl.io/')).toBe('skribbl.io');
+    expect(siteName('https://www.hedgewars.org/')).toBe('hedgewars.org');
+    expect(siteName('http://nightfirepc.com/')).toBe('nightfirepc.com');
+    expect(siteName('javascript:alert(1)')).toBeUndefined();
+    expect(siteName('not a link')).toBeUndefined();
+  });
+
+  it('gives a game the same tint every time', () => {
+    expect(tintSlot('Plucked')).toBe(tintSlot('Plucked'));
+    for (const name of ['', 'A', 'One-armed robber', 'Pokémon Unite', 'x'.repeat(500)]) {
+      expect(tintSlot(name)).toBeGreaterThanOrEqual(1);
+      expect(tintSlot(name)).toBeLessThanOrEqual(8);
+    }
+    const slots = new Set(['Plucked', 'Spellsworn', 'Sloppy Forgeries', 'Duck Game', 'Muck', 'Avalon Crew', 'Elevator', 'Frog Sqwad'].map(tintSlot));
+    expect(slots.size).toBeGreaterThan(2);
   });
 });

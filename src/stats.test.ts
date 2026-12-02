@@ -1033,6 +1033,78 @@ describe('milestones', () => {
   });
 });
 
+describe('recent sessions', () => {
+  it('are the last two Played sessions that name a game, newest first', () => {
+    const data = build(
+      [
+        played('2026-05-02', ['Muck'], { session: 'EG10' }),
+        played('2026-05-09', ['Duck Game', 'Muck'], { session: 'EG11', cost: 'Free', notes: 'Two games' }),
+        noSession('2026-05-16'),
+        special('2026-05-23', ['Iron Lung'], { session: 'EG11.5' }),
+        played('2026-05-30', [], { session: 'EG12' }), // the game wasn't recorded
+        cancelled('2026-06-06'),
+        played('2026-06-13', ['Muck'], { session: 'EG13', start: '10:30am' }),
+      ],
+      [game('Muck', 'Survival', 'Co-op')],
+    );
+    expect(data.recent).toEqual([
+      {
+        session: 'EG13',
+        date: '2026-06-13',
+        day: 'Saturday',
+        start: '10:30am',
+        status: 'Played',
+        games: [{ name: 'Muck', play: 3 }],
+        planned: [],
+        costKind: 'unknown',
+        styles: ['Survival'],
+        auto: false,
+        daysAgo: 2,
+      },
+      {
+        session: 'EG11',
+        date: '2026-05-09',
+        day: 'Saturday',
+        status: 'Played',
+        games: [
+          { name: 'Duck Game', play: 1 },
+          { name: 'Muck', play: 2 },
+        ],
+        planned: [],
+        cost: 'Free',
+        costKind: 'free',
+        notes: 'Two games',
+        styles: [UNCATEGORIZED, 'Survival'],
+        auto: false,
+        daysAgo: 37,
+      },
+    ]);
+  });
+
+  it('leave out rows dated after today, and count today as 0 days ago', () => {
+    const data = build([
+      played('2026-06-06', ['Muck']),
+      played('2026-06-15', ['Duck Game']),
+      played('2026-06-20', ['ROUNDS']), // a typo in the date, or a session that hasn't happened
+    ]);
+    expect(data.recent.map((s) => [s.date, s.daysAgo])).toEqual([
+      ['2026-06-15', 0],
+      ['2026-06-06', 9],
+    ]);
+  });
+
+  it('can be one session, or none', () => {
+    expect(build([played('2026-06-13', ['Muck'])]).recent.map((s) => s.date)).toEqual(['2026-06-13']);
+    expect(build([played('2026-06-13', []), noSession('2026-06-06')]).recent).toEqual([]);
+  });
+
+  it("don't share their lists with the sessions table", () => {
+    const data = build([played('2026-06-13', ['Muck'])]);
+    expect(data.recent[0]?.games).not.toBe(data.sessions[0]?.games);
+    expect(data.recent[0]?.games[0]).not.toBe(data.sessions[0]?.games[0]);
+  });
+});
+
 describe('costKind', () => {
   it.each([
     ['Free', 'free'],
@@ -1353,6 +1425,7 @@ describe('an empty record', () => {
       styles: [],
       overdue: [],
       milestones: [],
+      recent: [],
       notes: [],
     });
   });
@@ -1369,7 +1442,7 @@ describe('an empty record', () => {
       ['recent', 0, 2],
       ['2026', 0, 2],
     ]);
-    expect(offOnly).toMatchObject({ games: [], styles: [], milestones: [], overdue: [], notes: [] });
+    expect(offOnly).toMatchObject({ games: [], styles: [], milestones: [], overdue: [], recent: [], notes: [] });
   });
 });
 

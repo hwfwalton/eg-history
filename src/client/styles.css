@@ -667,6 +667,192 @@ h1 {
 }
 
 /* ------------------------------------------------------------------------------------------
+   The last session: the game's box art (or a tinted stand-in) beside what was played, and the
+   session before it
+   ------------------------------------------------------------------------------------------ */
+
+.ls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.ls-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+/* Steam's header images are 460×215; a stand-in keeps the same shape. */
+.ls-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 460 / 215;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--wash);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.ls-art.is-large {
+  max-width: 460px;
+}
+
+.ls-art.is-small {
+  flex: 0 0 auto;
+  width: 92px;
+  border-radius: 4px;
+}
+
+.ls-stand {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--tint, var(--neutral)) 16%, var(--surface));
+  /* Pulled towards the text colour, so even the yellow reads on its pale wash (and the blue on dark). */
+  color: color-mix(in srgb, var(--tint, var(--ink-2)) 62%, var(--ink));
+  font-size: 2.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  user-select: none;
+}
+
+.ls-stand.is-small {
+  font-size: 1rem;
+}
+
+.tint1 { --tint: var(--s1); }
+.tint2 { --tint: var(--s2); }
+.tint3 { --tint: var(--s3); }
+.tint4 { --tint: var(--s4); }
+.tint5 { --tint: var(--s5); }
+.tint6 { --tint: var(--s6); }
+.tint7 { --tint: var(--s7); }
+.tint8 { --tint: var(--s8); }
+
+.ls-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ls-game,
+.ls-before-title {
+  margin: 0;
+}
+
+.ls-game {
+  font-size: 1.375rem;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.ls-game .pick {
+  font-weight: inherit;
+}
+
+.ls-kind,
+.ls-notes,
+.ls-sub,
+.ls-link {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+.ls-notes {
+  overflow-wrap: anywhere;
+}
+
+.ls-also,
+.ls-list {
+  display: grid;
+  gap: 8px;
+}
+
+.ls-also {
+  margin-top: 8px;
+}
+
+.ls-list {
+  margin-top: 10px;
+}
+
+.ls-also li,
+.ls-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ls-also-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.ls-before {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ls-before-title {
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.ls-before-title + .ls-sub {
+  margin-top: 1px;
+}
+
+/* On a phone a name or a link is a tap target: at least 32px tall, as elsewhere on the page. */
+.ls-also .pick,
+.ls-list .pick,
+.ls-link a {
+  display: inline-block;
+  min-height: 32px;
+  padding: 6px 0;
+}
+
+@media (min-width: 760px) {
+  .ls-also .pick,
+  .ls-list .pick,
+  .ls-link a {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .ls-main {
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+/* Wide: the session before goes beside the last one. */
+@media (min-width: 1160px) {
+  .ls {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .ls.is-alone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ls-before {
+    padding: 0 0 0 20px;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
    Ranked bars (a table: name, bar with the value at its tip, an optional figure)
    ------------------------------------------------------------------------------------------ */
 

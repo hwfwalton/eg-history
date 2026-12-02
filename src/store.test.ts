@@ -117,6 +117,34 @@ describe('the record', () => {
   });
 });
 
+describe('game art', () => {
+  it('adds the art the lookup finds to the last sessions', async () => {
+    write(SESSIONS_FILE, RECORD);
+    write(GAMES_FILE, GAMES);
+    const asked: number[][] = [];
+    const art = {
+      find: async (ids: readonly number[]) => {
+        asked.push([...ids]);
+        return new Map([[312530, { src: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/312530/header.jpg' }]]);
+      },
+    };
+    const data = await store({ at: '2031-01-20T20:00:00Z', art }).getData();
+    expect(asked).toEqual([[312530, 312530]]);
+    expect(data.recent.map((s) => [s.session, s.games[0]?.art?.src.endsWith('/312530/header.jpg')])).toEqual([
+      ['EG2', true],
+      ['EG1', true],
+    ]);
+  });
+
+  it('shows the record without art when the lookup fails', async () => {
+    write(SESSIONS_FILE, RECORD);
+    write(GAMES_FILE, GAMES);
+    const art = { find: () => Promise.reject(new Error('offline')) };
+    const data = await store({ at: '2031-01-20T20:00:00Z', art }).getData();
+    expect(data.recent.map((s) => s.games[0]?.art)).toEqual([undefined, undefined]);
+  });
+});
+
 describe('next.json', () => {
   beforeEach(() => write(GAMES_FILE, GAMES));
 

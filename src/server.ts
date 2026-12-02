@@ -8,6 +8,7 @@ import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
 import { extname, join } from 'node:path';
+import { ART_ORIGIN } from './art.ts';
 import type { HistoryData } from './types.ts';
 
 export interface ClientFile {
@@ -96,10 +97,11 @@ const HEALTH_ROUTE = '/healthz';
 /** Download names become routes and go into a header, so they are kept to plain file names. */
 const DOWNLOAD_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
-// The page only ever loads its own files, so everything else is switched off.
+// The page only ever loads its own files (and the games' box art from Steam's image server), so
+// everything else is switched off.
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
+    `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: ${ART_ORIGIN}; connect-src 'self'; ` +
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',

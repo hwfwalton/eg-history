@@ -2,6 +2,7 @@
 // from the environment (config.ts); `npm run dev` reads them from .env.
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { createArtLookup } from './art.ts';
 import { loadConfig, type Config } from './config.ts';
 import { log } from './log.ts';
 import { formatCsv } from './record.ts';
@@ -22,7 +23,14 @@ try {
 
 process.on('unhandledRejection', (err) => log.error('Unhandled promise rejection', err));
 
-const store = createHistoryStore({ dir: config.dataDir, title: config.title, timezone: config.timezone });
+const store = createHistoryStore({
+  dir: config.dataDir,
+  title: config.title,
+  timezone: config.timezone,
+  // Box art for the "last session" card, from Steam's store API. When art arrives after the page
+  // data was computed without it, the data is computed again on the next request.
+  art: createArtLookup({ log, onUpdate: () => store.invalidate() }),
+});
 const handler = createHistoryHandler({
   clientDir: CLIENT_DIR,
   getData: () => store.getData(),

@@ -45,6 +45,41 @@ export function sessionsIn(sessions: readonly SessionView[], slice: Slice): Sess
   return sessions.filter((session) => session.date >= slice.from && session.date <= slice.to);
 }
 
+/**
+ * Whether the "last session" card belongs with a range: the whole record, the last 12 months and
+ * this year (the year of `today`) all reach up to now; an earlier year doesn't.
+ */
+export function showsLastSession(slice: Slice, today: string): boolean {
+  return slice.key === ALL_KEY || slice.key === RECENT_KEY || slice.key === today.slice(0, 4);
+}
+
+/** Initials for a game with no art: "One-armed robber" -> "OR", "skribbl.io" -> "S", "" -> "". */
+export function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? '')
+    .filter((first) => first !== '')
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
+/** Where a game's link goes, in a word: "Steam" for its store page, else the site's name ("skribbl.io"). */
+export function siteName(link: string): string | undefined {
+  const href = safeHref(link);
+  if (!href || !URL.canParse(href)) return undefined;
+  const host = new URL(href).hostname.replace(/^www\./, '');
+  if (host === 'store.steampowered.com') return 'Steam';
+  return host || undefined;
+}
+
+/** A colour slot (1 to 8) for a name, the same one every time: a game with no art keeps its tint. */
+export function tintSlot(name: string): number {
+  let hash = 0;
+  for (const char of name) hash = (Math.imul(hash, 31) + (char.codePointAt(0) ?? 0)) | 0;
+  return (Math.abs(hash) % 8) + 1;
+}
+
 /** Whether a date is inside the slice's range. */
 export function inSlice(date: string, slice: Slice): boolean {
   return coversEverything(slice) || (date >= slice.from && date <= slice.to);
