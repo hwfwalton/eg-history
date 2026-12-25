@@ -59,6 +59,26 @@ const ICONS = {
   /** Two arrows out to the corners: open the full view. */
   expand: ['M15 3h6v6', 'M9 21H3v-6', 'M21 3l-7 7', 'M3 21l7-7'],
   close: ['M18 6L6 18', 'M6 6l12 12'],
+  /** Four boxes: the games list as cards. */
+  cards: ['M2.625 2.625h7.5v7.5h-7.5z', 'M13.875 2.625h7.5v7.5h-7.5z', 'M2.625 13.875h7.5v7.5h-7.5z', 'M13.875 13.875h7.5v7.5h-7.5z'],
+  /** Nine small boxes: the games list as tiles. */
+  tiles: [
+    'M3 3h3v3h-3z',
+    'M10.5 3h3v3h-3z',
+    'M18 3h3v3h-3z',
+    'M3 10.5h3v3h-3z',
+    'M10.5 10.5h3v3h-3z',
+    'M18 10.5h3v3h-3z',
+    'M3 18h3v3h-3z',
+    'M10.5 18h3v3h-3z',
+    'M18 18h3v3h-3z',
+  ],
+  /** Three rows, each a mark and a line: the games list as compact rows. */
+  rows: ['M2.625 5.25h2.25', 'M9 5.25h12.375', 'M2.625 12h2.25', 'M9 12h12.375', 'M2.625 18.75h2.25', 'M9 18.75h12.375'],
+  /** An arrowhead to the left: back to the list. */
+  back: ['M15 4.5L7.5 12l7.5 7.5'],
+  /** An arrow out of a box: the link opens another site. */
+  external: ['M14.25 3.75h6v6', 'M20.25 3.75l-9 9', 'M17.25 14.25v4.5a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5V8.25a1.5 1.5 0 0 1 1.5-1.5h4.5'],
 } as const;
 
 export type IconName = keyof typeof ICONS;

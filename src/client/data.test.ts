@@ -25,6 +25,7 @@ import {
   tintSlot,
   weekGrid,
   weekKey,
+  whereLabel,
   yearsIn,
 } from './data.ts';
 
@@ -213,6 +214,17 @@ describe('the games table', () => {
   });
 });
 
+describe('searching with an apostrophe', () => {
+  const owl = game("Owl's Post", { tags: ['Don’t look down'] });
+
+  it('takes a curly one, as phone keyboards type it, for a straight one, and the other way round', () => {
+    for (const query of ["owl's", 'owl’s', 'OWL‘S', "don't", 'don’t']) expect(matchesGame(owl, query)).toBe(true);
+    expect(matchesGame(owl, 'owls')).toBe(false);
+    const row = session('2024-01-06', { games: [{ name: "Owl's Post", play: 1 }] });
+    expect(matchesSession(row, { query: 'owl’s', kind: 'all' })).toBe(true);
+  });
+});
+
 describe('freeShare', () => {
   it('counts free and keys as free, and leaves out sessions with no cost recorded', () => {
     expect(
@@ -363,8 +375,18 @@ describe('the last session card', () => {
     expect(initials('007: Nightfire')).toBe('0N');
     expect(initials('  among   us  ')).toBe('AU');
     expect(initials('Élan Vital Extra')).toBe('ÉV');
-    expect(initials('— ? —')).toBe('');
+  });
+
+  it('gives a name without a letter or a digit its first character', () => {
+    expect(initials('— ? —')).toBe('—');
+    expect(initials('  ?!')).toBe('?');
+    // One character on screen, several code points: never a part of it.
+    expect(initials('👩‍🚀🚀')).toBe('👩‍🚀');
+    expect(initials('❤️ ❤️')).toBe('❤️');
+    // A letter or a digit anywhere still comes first.
+    expect(initials('🚀 Rope Bridge')).toBe('RB');
     expect(initials('')).toBe('');
+    expect(initials('   ')).toBe('');
   });
 
   it('names where a game’s link goes', () => {
@@ -384,5 +406,24 @@ describe('the last session card', () => {
     }
     const slots = new Set(['Plucked', 'Spellsworn', 'Sloppy Forgeries', 'Duck Game', 'Muck', 'Avalon Crew', 'Elevator', 'Frog Sqwad'].map(tintSlot));
     expect(slots.size).toBeGreaterThan(2);
+  });
+});
+
+describe('a stand-in for missing art', () => {
+  it('is labelled with where the game is played', () => {
+    expect(whereLabel(game('Paper Kites', { where: 'Browser' }))).toBe('Browser');
+    expect(whereLabel(game('Paper Kites', { where: 'Screen share' }))).toBe('Screen share');
+    expect(whereLabel(game('Paper Kites', { where: ' Steam ' }))).toBe('Steam');
+    // Only the word "Other" itself means "nowhere in particular".
+    expect(whereLabel(game('Paper Kites', { where: 'Another launcher' }))).toBe('Another launcher');
+    expect(whereLabel(game('Paper Kites', { where: 'Other consoles' }))).toBe('Other consoles');
+  });
+
+  it('has no label for "Other", or when the record does not say', () => {
+    expect(whereLabel(game('Rope Bridge', { where: 'Other' }))).toBe('');
+    expect(whereLabel(game('Rope Bridge', { where: 'other' }))).toBe('');
+    expect(whereLabel(game('Rope Bridge', { where: ' OTHER ' }))).toBe('');
+    expect(whereLabel(game('Rope Bridge', { where: '' }))).toBe('');
+    expect(whereLabel(game('Rope Bridge'))).toBe('');
   });
 });

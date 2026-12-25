@@ -4,7 +4,7 @@
 // The statistics themselves come computed from the server (../types.ts); nothing here recounts them.
 
 import type { CostKind, GameView, HistoryData, NextSession, SessionView, Slice } from '../types.ts';
-import { formatDayNoYear, formatMonthLong, parseDate, plural } from './format.ts';
+import { ago, formatDayNoYear, formatMonthLong, parseDate, plural } from './format.ts';
 import { weekIndex } from './scale.ts';
 
 /** The key of the slice that covers the whole record. */
@@ -53,15 +53,21 @@ export function showsLastSession(slice: Slice, today: string): boolean {
   return slice.key === ALL_KEY || slice.key === RECENT_KEY || slice.key === today.slice(0, 4);
 }
 
-/** Initials for a game with no art: "One-armed robber" -> "OR", "skribbl.io" -> "S", "" -> "". */
+/**
+ * Initials for a game with no art: "One-armed robber" -> "OR", "skribbl.io" -> "S". A name without a
+ * letter or a digit gives its first character as a reader sees it ("?!" -> "?", an emoji whole); "" -> "".
+ */
 export function initials(name: string): string {
-  return name
+  const letters = name
     .split(/\s+/)
     .map((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? '')
     .filter((first) => first !== '')
     .slice(0, 2)
     .join('')
     .toUpperCase();
+  if (letters !== '') return letters;
+  const [first] = new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(name.trim());
+  return first?.segment ?? '';
 }
 
 /** Where a game's link goes, in a word: "Steam" for its store page, else the site's name ("skribbl.io"). */
@@ -71,6 +77,20 @@ export function siteName(link: string): string | undefined {
   const host = new URL(href).hostname.replace(/^www\./, '');
   if (host === 'store.steampowered.com') return 'Steam';
   return host || undefined;
+}
+
+/** A stand-in's small label: where the game is played; blank for "Other" or when the record doesn't say. */
+export function whereLabel(game: GameView): string {
+  const where = game.where?.trim() ?? '';
+  return where.toLowerCase() === 'other' ? '' : where;
+}
+
+/**
+ * How long ago the game was last played: "14 months ago". Nothing when that session is dated after today
+ * (a typo in the year, say): the server counts 0 days for it, which would read "today".
+ */
+export function lastPlayedAgo(game: GameView, today: string): string {
+  return (game.dates.at(-1) ?? '') > today ? '' : ago(game.daysSince);
 }
 
 /** A colour slot (1 to 8) for a name, the same one every time: a game with no art keeps its tint. */
@@ -123,18 +143,8 @@ export function matchesSession(session: SessionView, filter: SessionFilter): boo
   if (filter.kind === 'off' && !isOffWeek(session)) return false;
   if (filter.game !== undefined && !session.games.some((game) => game.name === filter.game)) return false;
   if (filter.style !== undefined && !session.styles.includes(filter.style)) return false;
-  const words = filter.query.toLowerCase().split(/\s+/).filter((word) => word !== '');
-  if (words.length === 0) return true;
-  const haystack = [
-    ...session.games.map((game) => game.name),
-    ...session.planned,
-    session.session ?? '',
-    ...session.styles,
-    session.notes ?? '',
-  ]
-    .join('\n')
-    .toLowerCase();
-  return words.every((word) => haystack.includes(word));
+  const text = [...session.games.map((game) => game.name), ...session.planned, session.session ?? '', ...session.styles, session.notes ?? ''];
+  return hasWords(text.join('\n'), filter.query);
 }
 
 /** The rows a filter keeps, newest first. */
@@ -191,11 +201,16 @@ export function sortGames(games: readonly GameView[], key: GameSortKey, dir: Sor
     .map((entry) => entry.game);
 }
 
+/** Text as a search compares it: in lower case, and with straight apostrophes (phone keyboards type curly ones). */
+function searchable(text: string): string {
+  return text.toLowerCase().replace(/[‘’]/g, "'");
+}
+
 /** Whether every word of a search appears somewhere in the text (any case). An empty search matches everything. */
 function hasWords(text: string, query: string): boolean {
-  const words = query.toLowerCase().split(/\s+/).filter((word) => word !== '');
+  const words = searchable(query).split(/\s+/).filter((word) => word !== '');
   if (words.length === 0) return true;
-  const haystack = text.toLowerCase();
+  const haystack = searchable(text);
   return words.every((word) => haystack.includes(word));
 }
 

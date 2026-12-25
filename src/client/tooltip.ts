@@ -138,6 +138,18 @@ const KEYS: Record<string, Move> = {
   End: 'end',
 };
 
+/** Sent to a chart's active mark, from where it rises to the chart, to put the chart back at rest (resetMarks). */
+const RESET = 'marks-reset';
+
+/**
+ * Puts every chart under `root` back at rest: no active mark, no tooltip. For a view that is taken out
+ * of the page and kept: no pointer ever leaves a chart that isn't there, so a mark the pointer rested
+ * on would still be shown as active when the view comes back.
+ */
+export function resetMarks(root: Element): void {
+  for (const mark of root.querySelectorAll('.is-active')) mark.dispatchEvent(new Event(RESET, { bubbles: true }));
+}
+
 export interface MarksOptions {
   /** The tooltip of one mark. */
   content: (mark: HTMLElement) => Node | null;
@@ -147,6 +159,8 @@ export interface MarksOptions {
   nearest?: (event: PointerEvent) => HTMLElement | null;
   /** Keep the tooltip above the mark instead of beside the pointer (for tall marks it would cover). */
   pin?: boolean;
+  /** Told when the active mark changes (null: none), so a chart can mark something else to match. */
+  onActive?: (mark: HTMLElement | null) => void;
 }
 
 /**
@@ -165,6 +179,7 @@ export function interactiveMarks(chart: HTMLElement, options: MarksOptions): voi
       active?.classList.remove('is-active');
       mark?.classList.add('is-active');
       active = mark;
+      options.onActive?.(mark);
     }
     if (!mark) {
       hideTip(chart);
@@ -199,6 +214,7 @@ export function interactiveMarks(chart: HTMLElement, options: MarksOptions): voi
     activate(start ?? null, true);
   });
   chart.addEventListener('blur', () => activate(null, false));
+  chart.addEventListener(RESET, () => activate(null, false));
   chart.addEventListener('keydown', (event) => {
     // Keys pressed on a button inside the chart belong to that button.
     if (event.target !== chart) return;

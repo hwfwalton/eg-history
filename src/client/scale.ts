@@ -1,12 +1,18 @@
 // Positions for the charts: fractions along an axis, round axis ticks, the week grid, heat levels,
-// and moving a keyboard cursor between marks. Pure: no DOM.
+// the record's time axis, and moving a keyboard cursor between marks. Pure: no DOM.
 
+import type { HistoryData } from '../types.ts';
 import { dayNumber, parseDate } from './format.ts';
 
 /** Where `value` sits between `min` and `max`, from 0 to 1 (0 when the range is empty). */
 export function fraction(value: number, min: number, max: number): number {
   if (!(max > min) || !Number.isFinite(value)) return 0;
   return Math.min(1, Math.max(0, (value - min) / (max - min)));
+}
+
+/** A fraction as a CSS percentage: 0.5 -> "50.000%". */
+export function percentOf(value: number): string {
+  return `${(value * 100).toFixed(3)}%`;
 }
 
 /** Round axis ticks from 0 up to the first round number at or above `max` (whole numbers only: these are counts). */
@@ -58,6 +64,9 @@ export interface YearBand {
   to: number;
 }
 
+/** A year with less of the time axis than this has only just begun (or the record began in December): there is no room for its label. */
+export const SLIVER = 0.07;
+
 /** The calendar years between two day numbers, each with the stretch of the axis it covers. */
 export function yearBands(startDay: number, endDay: number): YearBand[] {
   if (!Number.isFinite(startDay) || !Number.isFinite(endDay) || endDay < startDay) return [];
@@ -74,6 +83,25 @@ export function yearBands(startDay: number, endDay: number): YearBand[] {
     });
   }
   return bands;
+}
+
+/** The time axis of the play history: from the first session to today. That chart, its modal and a game's timeline share it. */
+export interface StripScale {
+  start: number;
+  end: number;
+  at(day: number): number;
+  bands: YearBand[];
+}
+
+/** The time axis from the record's first session to today. */
+export function stripScale(data: Pick<HistoryData, 'sessions' | 'games' | 'today'>): StripScale | undefined {
+  const firstDay = dayNumber(data.sessions[0]?.date ?? '');
+  if (Number.isNaN(firstDay)) return undefined;
+  const today = dayNumber(data.today);
+  const lastPlay = Math.max(...data.games.map((game) => dayNumber(game.dates.at(-1) ?? '')).filter((day) => !Number.isNaN(day)), firstDay);
+  const start = firstDay;
+  const end = Math.max(Number.isNaN(today) ? lastPlay : today, lastPlay, start + 1);
+  return { start, end, at: (day) => fraction(day, start, end), bands: yearBands(start, end) };
 }
 
 export interface HeatLevel {

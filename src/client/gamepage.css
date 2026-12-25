@@ -1,0 +1,7 @@
+/* A game's page (gamepage.ts, gamesessions.ts): everything named gp-*, and the dot timeline's tl-*.
+   Loads after styles.css, which holds the tokens, the base rules, the controls and the art pieces
+   (ga-*) this view shares with the rest of the page.
+
+   A stand-in shares its box class with the picture it stands in for (gp-box, gp-poster-art,
+   gp-thumb): that class carries only what the two have in common, and nothing here sets `display`
+   or `background` on it. What is only for the picture goes under `img.<class>`. */
