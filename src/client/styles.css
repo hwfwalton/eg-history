@@ -1,6 +1,10 @@
 /* Session history: "the control room". A dense grid of cards on a wide screen, one column on a phone.
    Colours are the reference data-viz palette, defined once here for light and for dark. The page
-   follows the system setting unless <html data-theme="light|dark"> says otherwise (theme.ts). */
+   follows the system setting unless <html data-theme="light|dark"> says otherwise (theme.ts).
+
+   This file holds what every view shares (tokens, base rules, controls, the header and the section
+   tabs, the art pieces of the Games views) and the History view. The games list and a game's page
+   have their own files, gamelist.css and gamepage.css, which load after this one. */
 
 /* ------------------------------------------------------------------------------------------
    Tokens
@@ -158,6 +162,7 @@ body {
 
 h1,
 h2,
+h3,
 p,
 ul,
 ol,
@@ -199,6 +204,11 @@ a:hover {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: 3px;
+}
+
+/* <main> takes focus when a view without a heading of its own is shown: no ring around the whole page. */
+main:focus-visible {
+  outline: none;
 }
 
 /* A visit with ?theme= scrolls inside the page's own frame instead of the window (theme.ts says why). */
@@ -511,6 +521,75 @@ h1 {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------------------------------
+   Section tabs: History and Games, under the header on every view. Links, not an ARIA tablist:
+   they go to different addresses. The tab of the view on screen carries aria-current (main.ts)
+   ------------------------------------------------------------------------------------------ */
+
+.tabs {
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs-in {
+  display: flex;
+  align-items: stretch;
+  gap: 22px;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-current] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Over the range bar, which starts right under the tabs and would cover the lower edge of the focus ring. */
+.tab:focus-visible {
+  position: relative;
+  z-index: 11;
+}
+
+/* A text that is bold while its control is the chosen one (a tab, a pressed button). Its box always has
+   the bold width, from an invisible bold copy with no height, so a choice moves nothing beside it. */
+.steady {
+  display: inline-grid;
+  grid-template-columns: minmax(0, max-content);
+  min-width: 0;
+}
+
+.steady::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
+}
+
+/* How many games the record has, beside "Games". */
+.tab-n {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ------------------------------------------------------------------------------------------
@@ -850,6 +929,86 @@ h1 {
     border-top: 0;
     border-left: 1px solid var(--border);
   }
+}
+
+/* ------------------------------------------------------------------------------------------
+   Pieces shared by the Games views (gameart.ts): a game's name inside a link, a line of small print
+   that wraps between its parts, and the stand-in for art a game doesn't have. A stand-in shares its
+   box class (size, shape, radius) with the picture it stands in for, and that class lives in
+   gamelist.css or gamepage.css, which load after this file: nothing there may set `display` or
+   `background` on a class a stand-in carries (what is only for the picture goes under `img.<class>`)
+   ------------------------------------------------------------------------------------------ */
+
+/* A game's name inside a link that is the whole item: only the name is underlined. */
+.ga-name {
+  text-decoration: underline;
+  text-decoration-color: var(--axis);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+a:hover .ga-name {
+  text-decoration-color: currentColor;
+}
+
+/* A line of parts with a "·" between them. The dot hangs in the gap before its part, so when the part
+   starts a line the dot lies outside the box and is clipped. */
+.ga-dotted {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--dot-gap, 0.8em);
+  overflow-x: clip;
+}
+
+.ga-dotted > span {
+  position: relative;
+}
+
+.ga-dot {
+  position: absolute;
+  right: 100%;
+  width: var(--dot-gap, 0.8em);
+  text-align: center;
+}
+
+/* Stands in for art a game doesn't have: its initials on its tint (.tint1 to .tint8). */
+.ga-stand {
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--tint, var(--neutral)) 16%, var(--surface));
+  user-select: none;
+}
+
+.ga-stand-label {
+  color: color-mix(in srgb, var(--tint, var(--ink-2)) 55%, var(--ink));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.ga-stand-initials {
+  margin-top: auto;
+  /* Pulled towards the text colour, as .ls-stand is, so even the yellow reads. */
+  color: color-mix(in srgb, var(--tint, var(--ink-2)) 62%, var(--ink));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+/* Small stand-ins hold the initials alone, centred; under about 19px the text needs the darker mix. */
+.ga-stand.is-small {
+  align-items: center;
+  justify-content: center;
+}
+
+.ga-stand.is-small .ga-stand-initials {
+  margin: 0;
+  color: color-mix(in srgb, var(--tint, var(--ink-2)) 55%, var(--ink));
+  letter-spacing: 0.06em;
 }
 
 /* ------------------------------------------------------------------------------------------
@@ -2494,6 +2653,15 @@ html.framed:has(.modal[open]) .page {
   .yc-seg,
   .hc {
     forced-color-adjust: none;
+  }
+
+  /* A transparent border is drawn in forced colours: only the current tab may show its underline. */
+  .tab {
+    border-bottom-color: Canvas;
+  }
+
+  .tab[aria-current] {
+    border-bottom-color: LinkText;
   }
 }
 

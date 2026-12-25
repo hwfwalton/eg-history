@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import type { GameView, SessionView } from '../types.ts';
 import { dayNumber } from './format.ts';
-import { dayOfYear, fraction, heatLevel, heatLevels, monthStartWeeks, movePoint, nearestIndex, ticks, weekIndex, yearBands } from './scale.ts';
+import {
+  dayOfYear,
+  fraction,
+  heatLevel,
+  heatLevels,
+  monthStartWeeks,
+  movePoint,
+  nearestIndex,
+  percentOf,
+  stripScale,
+  ticks,
+  weekIndex,
+  yearBands,
+} from './scale.ts';
 
 describe('fraction', () => {
   it('places a value between the ends and clamps it', () => {
@@ -71,6 +85,80 @@ describe('yearBands', () => {
     expect(yearBands(dayNumber('2026-11-21'), dayNumber('2026-11-21'))).toEqual([{ year: 2026, from: 0, to: 1 }]);
     expect(yearBands(Number.NaN, 10)).toEqual([]);
     expect(yearBands(10, 5)).toEqual([]);
+  });
+});
+
+describe('percentOf', () => {
+  it('writes a fraction as a percentage with three decimals', () => {
+    expect(percentOf(0.5)).toBe('50.000%');
+    expect(percentOf(0)).toBe('0.000%');
+    expect(percentOf(1)).toBe('100.000%');
+    expect(percentOf(1 / 3)).toBe('33.333%');
+  });
+});
+
+describe('stripScale', () => {
+  // Made-up rows: only the dates matter here.
+  const session = (date: string): SessionView => ({ date, day: 'Saturday', status: 'Played', games: [], planned: [], styles: [], auto: false });
+  const game = (name: string, dates: string[]): GameView => ({
+    name,
+    plays: dates.length,
+    dates,
+    daysSince: 0,
+    longestRun: 1,
+    style: 'Shooter',
+    tags: [],
+    slug: name.toLowerCase().replaceAll(' ', '-'),
+    rank: 1,
+  });
+  const sessions = [session('2023-12-30'), session('2024-01-06'), session('2024-03-02')];
+  const games = [game('Tiny Tanks', ['2023-12-30', '2024-03-02']), game('Mole Patrol', ['2024-01-06'])];
+
+  it('runs from the first session to today', () => {
+    const scale = stripScale({ sessions, games, today: '2025-02-01' });
+    expect(scale?.start).toBe(dayNumber('2023-12-30'));
+    expect(scale?.end).toBe(dayNumber('2025-02-01'));
+    expect(scale?.at(dayNumber('2023-12-30'))).toBe(0);
+    expect(scale?.at(dayNumber('2025-02-01'))).toBe(1);
+    expect(scale?.at(dayNumber('2024-07-16'))).toBeCloseTo(0.5, 2);
+    // Outside the axis a day is held at its end.
+    expect(scale?.at(dayNumber('2020-01-01'))).toBe(0);
+    expect(scale?.at(dayNumber('2030-01-01'))).toBe(1);
+  });
+
+  it('ends at the last play when that is later than today', () => {
+    expect(stripScale({ sessions, games, today: '2024-02-01' })?.end).toBe(dayNumber('2024-03-02'));
+    // A "today" that can't be read counts for nothing.
+    expect(stripScale({ sessions, games, today: '' })?.end).toBe(dayNumber('2024-03-02'));
+    // Whichever game it was: the games come most played first, not latest first.
+    expect(stripScale({ sessions, games: [...games].reverse(), today: '2024-02-01' })?.end).toBe(dayNumber('2024-03-02'));
+  });
+
+  it('passes over a game without a last date it can read', () => {
+    const undated = [game('Paper Kites', []), ...games, game('Rope Bridge', ['2024-01-06', 'soon'])];
+    expect(stripScale({ sessions, games: undated, today: '2024-02-01' })?.end).toBe(dayNumber('2024-03-02'));
+    expect(stripScale({ sessions, games: undated, today: '2025-02-01' })?.end).toBe(dayNumber('2025-02-01'));
+    expect(stripScale({ sessions, games: [game('Paper Kites', [])], today: '2025-02-01' })?.end).toBe(dayNumber('2025-02-01'));
+  });
+
+  it('is one day long at least', () => {
+    const start = dayNumber('2024-01-06');
+    const one = stripScale({ sessions: [session('2024-01-06')], games: [game('Mole Patrol', ['2024-01-06'])], today: '2024-01-06' });
+    expect([one?.start, one?.end]).toEqual([start, start + 1]);
+    // No game at all, and a "today" before the first session.
+    const none = stripScale({ sessions: [session('2024-01-06')], games: [], today: '2023-06-01' });
+    expect([none?.start, none?.end]).toEqual([start, start + 1]);
+  });
+
+  it('is undefined without a first date it can read', () => {
+    expect(stripScale({ sessions: [], games, today: '2025-02-01' })).toBeUndefined();
+    expect(stripScale({ sessions: [session('soon'), session('2024-01-06')], games, today: '2025-02-01' })).toBeUndefined();
+  });
+
+  it('has the calendar years of its axis as bands', () => {
+    const scale = stripScale({ sessions, games, today: '2025-02-01' });
+    expect(scale?.bands).toEqual(yearBands(dayNumber('2023-12-30'), dayNumber('2025-02-01')));
+    expect(scale?.bands.map((band) => band.year)).toEqual([2023, 2024, 2025]);
   });
 });
 

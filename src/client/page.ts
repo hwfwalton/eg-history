@@ -9,13 +9,15 @@ import { append, button, h, time } from './dom.ts';
 import { ago, count, formatDate, formatMonth, formatMonthSpan, formatSpan, percent, plural } from './format.ts';
 import { fraction } from './scale.ts';
 
-/** Fills the header that index.html already holds: title, subtitle and the next session. */
+/**
+ * Fills the header that index.html already holds: title, subtitle and the next session. The tab's
+ * title is not set here: it follows the view on screen (router.ts).
+ */
 export function fillHeader(data: HistoryData): void {
   const title = document.getElementById('title');
   const sub = document.getElementById('subtitle');
   const next = document.getElementById('next');
   if (title && data.title) title.textContent = data.title;
-  if (data.title) document.title = `${data.title} · session history`;
   if (sub) sub.textContent = subtitle(data);
   if (next) {
     next.hidden = !data.next;
@@ -65,7 +67,8 @@ export function rangeChips(slices: readonly Slice[], onPick: (key: string) => vo
   };
 }
 
-function tile(label: string, value: string, note: string, unit?: string): HTMLElement {
+/** One stat tile: a label, a large value (with a small unit after it) and a note. Goes into a <dl class="tiles">. */
+export function tile(label: string, value: string, note: string, unit?: string): HTMLElement {
   return h(
     'div',
     { class: 'tile' },

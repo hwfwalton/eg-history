@@ -7,6 +7,8 @@
     <meta name="color-scheme" content="light dark" />
     <title>Session history</title>
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/gamelist.css" />
+    <link rel="stylesheet" href="/gamepage.css" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script type="module" src="/main.ts"></script>
   </head>
@@ -25,6 +27,12 @@
         <div class="top-theme" id="theme"></div>
       </div>
     </header>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <div class="wrap tabs-in">
+        <a class="tab" id="tab-history" href="/"><span class="steady" data-text="History">History</span></a>
+        <a class="tab" id="tab-games" href="/games"><span class="steady" data-text="Games">Games</span> <span class="tab-n" id="tab-games-n" hidden></span></a>
+      </div>
+    </nav>
     <div class="rangebar" id="range" hidden></div>
     <main class="wrap" id="app">
       <noscript><p class="status">This page needs JavaScript to show the session history.</p></noscript>

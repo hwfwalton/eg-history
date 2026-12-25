@@ -11,6 +11,7 @@ import type { Ctx, Section } from './card.ts';
 import { initials, showsLastSession, siteName, tintSlot } from './data.ts';
 import { h, srOnly, time } from './dom.ts';
 import { ago, dotted, formatDay, nthTime, plural } from './format.ts';
+import { artImage } from './gameart.ts';
 import { gameLink } from './page.ts';
 
 type Size = 'large' | 'small';
@@ -23,22 +24,8 @@ function standIn(name: string, size: Size): HTMLElement {
 /** The game's box art, which turns into its stand-in if the image can't be loaded. */
 function art(name: string, found: GameArt | undefined, size: Size): HTMLElement {
   if (!found) return standIn(name, size);
-  const img = h('img', {
-    class: `ls-art is-${size}`,
-    attrs: {
-      src: found.src,
-      // The small tiles are a fifth of the image's size: even a sharp screen needs no more.
-      srcset: found.src2x && size === 'large' ? `${found.src} 1x, ${found.src2x} 2x` : undefined,
-      // The game's name is printed beside it.
-      alt: '',
-      width: 460,
-      height: 215,
-      decoding: 'async',
-      referrerpolicy: 'no-referrer',
-    },
-  });
-  img.addEventListener('error', () => img.replaceWith(standIn(name, size)), { once: true });
-  return img;
+  // The small tiles are a fifth of the image's size: even a sharp screen needs no more.
+  return artImage(found, 'banner', { class: `ls-art is-${size}`, sharp: size === 'large', fallback: () => standIn(name, size) });
 }
 
 /** "Sat, Nov 21, 2026 · 11 days ago" */

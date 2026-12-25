@@ -2,7 +2,7 @@
 // styles-by-year heatmap and the "every week" grid. They always show everything; the selected range
 // is marked on them (the rest is toned down).
 
-import type { GameView, HistoryData, SessionView, Slice } from '../types.ts';
+import type { GameView, SessionView, Slice } from '../types.ts';
 import { WHOLE, card, emptyNote, expandButton, gameButton, legend } from './card.ts';
 import type { Ctx, Section } from './card.ts';
 import { ALL_KEY, coversEverything, inSlice, pickSlice, weekGrid, weekKey, yearsIn } from './data.ts';
@@ -10,37 +10,15 @@ import type { WeekCell } from './data.ts';
 import { h } from './dom.ts';
 import { count, dateOfDay, dayNumber, dotted, formatDate, formatDay, formatMonth, nthTime, plural } from './format.ts';
 import { openGamesModal } from './modal.ts';
-import { WEEKS_PER_YEAR, fraction, heatLevel, heatLevels, monthStartWeeks, nearestIndex, yearBands } from './scale.ts';
-import type { YearBand } from './scale.ts';
+import { SLIVER, WEEKS_PER_YEAR, heatLevel, heatLevels, monthStartWeeks, nearestIndex, percentOf, stripScale } from './scale.ts';
+import type { StripScale } from './scale.ts';
 import { interactiveMarks, tipCard } from './tooltip.ts';
-
-function percentOf(value: number): string {
-  return `${(value * 100).toFixed(3)}%`;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Play history: one row per game, one tick per session
 // ---------------------------------------------------------------------------------------------
 
 const STRIP_GAMES = 20;
-
-/** The time axis of the play history: from the first session to today. The card and its modal share it. */
-interface StripScale {
-  start: number;
-  end: number;
-  at(day: number): number;
-  bands: YearBand[];
-}
-
-function stripScale(data: HistoryData): StripScale | undefined {
-  const firstDay = dayNumber(data.sessions[0]?.date ?? '');
-  if (Number.isNaN(firstDay)) return undefined;
-  const today = dayNumber(data.today);
-  const lastPlay = Math.max(...data.games.map((game) => dayNumber(game.dates.at(-1) ?? '')).filter((day) => !Number.isNaN(day)), firstDay);
-  const start = firstDay;
-  const end = Math.max(Number.isNaN(today) ? lastPlay : today, lastPlay, start + 1);
-  return { start, end, at: (day) => fraction(day, start, end), bands: yearBands(start, end) };
-}
 
 interface Strip {
   el: HTMLElement;
@@ -98,7 +76,7 @@ function stripChart(ctx: Ctx, games: readonly GameView[], scale: StripScale): St
     const axis = h('div', { class: `strip-axis ${extra}`, attrs: { 'aria-hidden': 'true' } });
     for (const yearBand of bands) {
       // A sliver of a year (a record that starts in December) has no room for its label.
-      if (yearBand.to - yearBand.from < 0.07) continue;
+      if (yearBand.to - yearBand.from < SLIVER) continue;
       const label = h('span', { class: 'strip-yl' }, String(yearBand.year));
       label.style.left = percentOf((yearBand.from + yearBand.to) / 2);
       axis.append(label);
