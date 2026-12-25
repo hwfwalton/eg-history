@@ -4,3 +4,473 @@
    A stand-in shares its box class with the picture it stands in for (gl-art): that class carries only
    what the two have in common, and nothing here sets `display` or `background` on it. What is only
    for the picture goes under `img.gl-art`. */
+
+.gl {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 0 24px;
+}
+
+/* ------------------------------------------------------------------------------------------
+   Toolbar: the heading with its count, the search, the order and the density
+   ------------------------------------------------------------------------------------------ */
+
+.gl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
+}
+
+/* Takes every bit of spare width, so the search keeps to its 240px while the two share a line. */
+.gl-head {
+  flex: 999 1 17rem;
+  min-width: 0;
+}
+
+.gl-title {
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.gl-count {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.gl-bar .search {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.gl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  min-width: 0;
+}
+
+/* The base rule's placeholder is too pale to read on the light theme's surface. */
+.gl-bar .search-input::placeholder {
+  color: var(--ink-2);
+}
+
+/* Four buttons: on a narrow phone they take two rows. */
+.gl-sort {
+  flex-wrap: wrap;
+}
+
+/* The room their .steady texts take comes out of the paddings and gaps of the buttons here, which look
+   as they would without it. */
+.gl-sort .seg-btn {
+  padding: 0 9px;
+}
+
+.gl-density {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Smaller than the page's other icons, so the lines are drawn a little heavier to stay as dark. */
+.gl-density .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.25;
+}
+
+/* ------------------------------------------------------------------------------------------
+   Style chips. On a phone they are one row that scrolls sideways and runs to both edges of the
+   screen; its padding keeps the chips' focus rings whole
+   ------------------------------------------------------------------------------------------ */
+
+.gl-styles {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: -4px -16px -6px;
+  padding: 4px 16px 6px;
+  overflow-x: auto;
+  /* A chip reached with Tab stops this far from the row's edge, ring and all. */
+  scroll-padding: 0 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--axis) transparent;
+}
+
+.gl-styles .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 11px 0 10px;
+}
+
+/* How many games a style has. */
+.gl-chip-n {
+  flex: none;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 640px) {
+  .gl-styles {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  /* With no row to scroll, a style longer than a line wraps inside its chip. */
+  .gl-styles .chip {
+    max-width: 100%;
+    padding-block: 4px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+   The list: one <ul> whose class picks the density. Every game is one link, the whole item
+   ------------------------------------------------------------------------------------------ */
+
+.gl-list.is-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
+  /* The legend above it is its own: closer than the list's other neighbours. */
+  margin-top: -4px;
+}
+
+/* The 15% keeps a full row at six tiles; half the row less half a gap, on the narrowest phones, at two. */
+.gl-list.is-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(max(160px, 15%), 50% - 6px), 1fr));
+  gap: 18px 12px;
+  padding-top: 4px;
+}
+
+.gl-list.is-compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+  gap: 0 16px;
+  padding-top: 4px;
+}
+
+/* A list item is only the cell its link fills: the items of a row are equally tall. */
+.gl-list > li {
+  display: flex;
+  min-width: 0;
+}
+
+.gl-item {
+  flex: 1 1 0;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A game's banner (Steam's 460×215 header), or the stand-in of the same box. */
+.gl-art {
+  flex: none;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 460 / 215;
+}
+
+img.gl-art {
+  display: block;
+  object-fit: cover;
+  /* Shows while the picture loads. */
+  background: var(--wash);
+}
+
+/* A tile's and a compact row's text: the name, and one line of small print. */
+.gl-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gl-sub {
+  /* As wide as a "·" and its two spaces are in running text. */
+  --dot-gap: 0.86em;
+  margin-top: 1px;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+/* In the list's place when no game matches. */
+.gl-empty {
+  padding: 24px 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+/* ------------------------------------------------------------------------------------------
+   Cards: the banner over the name, the style and mode, the number of sessions and a strip of
+   blocks, one per session, in a column per year
+   ------------------------------------------------------------------------------------------ */
+
+/* The legend of the year strips. */
+.gl-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+.gl-key-mark {
+  flex: none;
+  width: 14px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--s1);
+}
+
+.is-cards .gl-item {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.is-cards .gl-item:hover {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+/* A hairline under the art; the card's own corners clip it. */
+.is-cards .gl-art {
+  box-shadow: 0 1px 0 var(--border);
+}
+
+.is-cards .gl-stand {
+  padding: 12px 14px;
+}
+
+/* Where a game is played: one line, whatever the record says. */
+.gl-stand .ga-stand-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-cards .ga-stand-label {
+  line-height: 1.45;
+}
+
+.is-cards .ga-stand-initials {
+  font-size: 2.75rem;
+}
+
+.gl-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  padding: 10px 14px 12px;
+}
+
+.is-cards .gl-name {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+/* Style and mode. */
+.gl-kind {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+/* The numbers and the strip, kept at the card's lower edge whatever the height of its row. */
+.gl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.gl-nums {
+  flex: none;
+  white-space: nowrap;
+}
+
+.gl-plays {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.gl-n {
+  font-size: 1.625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.gl-unit {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+/* "Last played" over "5 months ago": two lines of 16px. */
+.gl-when-label,
+.gl-when {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.gl-when-label {
+  color: var(--ink-2);
+}
+
+.gl-years {
+  display: flex;
+  flex: 1 1 140px;
+  align-items: flex-end;
+  max-width: 168px;
+  margin-left: auto;
+}
+
+/* One year: its blocks stacked on its label. */
+.gl-year {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* One session. Never wider than its column, however many years the record has. */
+.gl-block {
+  width: min(14px, calc(100% - 2px));
+  height: 4px;
+  border-radius: 1px;
+  background: var(--s1);
+}
+
+/* The year. Their upper borders join into the strip's baseline, so a year whose label isn't printed keeps the height of one. */
+.gl-yl {
+  align-self: stretch;
+  min-height: calc(1rem + 2px);
+  padding-top: 1px;
+  border-top: 1px solid var(--axis);
+  color: var(--ink-2);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1rem;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------------------------------
+   Tiles: the banner over the name and one line
+   ------------------------------------------------------------------------------------------ */
+
+.is-tiles .gl-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.is-tiles .gl-art {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.is-tiles .gl-stand {
+  padding: 8px 10px;
+}
+
+.is-tiles .ga-stand-initials {
+  font-size: 1.75rem;
+}
+
+.is-tiles .gl-name {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* ------------------------------------------------------------------------------------------
+   Compact: ruled rows with a small banner, the name and one line of small print. Where the column is
+   too narrow for the line it takes two, and the row keeps its 58px: the banner sets the height, and
+   the two lines use the space above and below it
+   ------------------------------------------------------------------------------------------ */
+
+.is-compact .gl-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+  border-top: 1px solid var(--border);
+}
+
+.is-compact .gl-art {
+  width: 92px;
+  margin: 4px 0;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.is-compact .ga-stand-initials {
+  font-size: 1rem;
+}
+
+.is-compact .gl-name {
+  line-height: 1.3;
+}
+
+.is-compact .gl-sub {
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* A tile or a row under the pointer: a ring around its art. */
+.is-tiles .gl-item:hover .gl-art,
+.is-compact .gl-item:hover .gl-art {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+@media (forced-colors: active) {
+  /* The blocks carry their meaning by their fill. */
+  .gl-block,
+  .gl-key-mark {
+    forced-color-adjust: none;
+  }
+
+  /* So does a pressed button. */
+  .gl .chip[aria-pressed='true'],
+  .gl .seg-btn[aria-pressed='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .gl .chip[aria-pressed='true'] .gl-chip-n {
+    opacity: 1;
+  }
+
+  /* Shadows are not drawn: a line keeps the edge of a picture or a stand-in. */
+  .is-tiles .gl-art,
+  .is-compact .gl-art {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
