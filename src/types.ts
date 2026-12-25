@@ -83,7 +83,10 @@ export interface HistoryData {
   timezone?: string;
   /** Every row of the record, oldest first. */
   sessions: SessionView[];
-  /** Every game that was played at least once, most played first (ties: most recently played first). */
+  /**
+   * Every game that was played at least once, most played first (ties: most recently played first,
+   * then by name); `rank` is the place in this list.
+   */
   games: GameView[];
   /** Totals for each time range the page can filter to: "all", then "recent" (last 12 months), then each year, newest first. */
   slices: Slice[];
@@ -139,13 +142,56 @@ export interface RecentSession extends SessionView {
 }
 
 /**
- * A game's box art on Steam (art.ts): the 460×215 header, or its main capsule when it has no header.
- * Only ever an https address on Steam's image server.
+ * One picture of a game on Steam's image server (art.ts). Only ever an https address on ART_ORIGIN,
+ * built from file names Steam listed for that game.
  */
 export interface GameArt {
   src: string;
-  /** The same image at twice the size, for sharp screens. */
+  /** The same picture at twice the size, for sharp screens. Left out when Steam lists none, or lists the same file. */
   src2x?: string;
+}
+
+/**
+ * What Steam's store has for a game whose games.csv link is a Steam store page (art.ts). Every part is
+ * optional (Steam may not have it), and a game has no SteamInfo at all while Steam hasn't answered.
+ */
+export interface SteamInfo {
+  /** The 460×215 banner with the game's logo (Steam's "header"; its main capsule when it has no header). */
+  banner?: GameArt;
+  /** The 2:3 box art (Steam's "library capsule"): 300×450, and 600×900 as src2x. */
+  portrait?: GameArt;
+  /** The wide picture without a logo (Steam's "library hero"), 1920×620. Never with a src2x: that file weighs up to 2 MB. */
+  hero?: GameArt;
+  /** Steam's short description: plain text on one line, at most 400 characters. Only ever shown as text. */
+  description?: string;
+  /**
+   * The year the game first came out, as far as Steam knows: the earlier of its original release and its
+   * release on Steam. Missing for a game that isn't out yet.
+   */
+  released?: number;
+}
+
+/** The latest of a game's longest runs of consecutive Played sessions. Only for runs of two or more. */
+export interface GameRun {
+  /** Dates of the run's first and last session (YYYY-MM-DD). */
+  from: string;
+  to: string;
+  /** The names of those two sessions, when their rows have one. */
+  fromSession?: string;
+  toSession?: string;
+  /** How many runs of this length the game has had: 1 when this is the only one. */
+  times: number;
+}
+
+/** The games under "Similar games" on a game's page, and why they are there. */
+export interface SimilarGames {
+  /**
+   * 'style': all of the same style, most played first. 'style-tags': the same style first, then games
+   * that share store tags. 'tags': only games that share store tags.
+   */
+  by: 'style' | 'style-tags' | 'tags';
+  /** The games' names (GameView.name), in the order shown. At most 12. */
+  games: string[];
 }
 
 export interface GameView {
@@ -157,7 +203,7 @@ export interface GameView {
   /** Name of the first and last of those sessions, when they have one. */
   firstSession?: string;
   lastSession?: string;
-  /** Whole days from the last play to `today`. */
+  /** Whole days from the last play to `today`; 0 when that play is dated after today. */
   daysSince: number;
   /** Most sessions in a row (counting Played sessions only; off weeks don't break a run). */
   longestRun: number;
@@ -168,6 +214,16 @@ export interface GameView {
   link?: string;
   tags: string[];
   developer?: string;
+  /** The game's address: its page is /games/<slug> (slug.ts). Unique; lower-case letters, digits and single hyphens. */
+  slug: string;
+  /** Its place in HistoryData.games, from 1: "No. 3 of 123 in most-played order". */
+  rank: number;
+  /** The latest of its longest runs, when longestRun is 2 or more. */
+  run?: GameRun;
+  /** Up to 12 other games like it. Missing when there are none. */
+  similar?: SimilarGames;
+  /** Art, description and release year from Steam. Missing for a game with no Steam store link, or while Steam hasn't answered. */
+  steam?: SteamInfo;
 }
 
 export interface Slice {

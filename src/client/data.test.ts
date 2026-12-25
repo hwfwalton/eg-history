@@ -53,8 +53,10 @@ function session(date: string, extra: Partial<SessionView> = {}): SessionView {
   return { date, day: 'Saturday', status: 'Played', games: [], planned: [], styles: [], auto: false, ...extra };
 }
 
+/** A game with the slug of its name. Every game is rank 1 unless told otherwise: give `rank` where a test reads it. */
 function game(name: string, extra: Partial<GameView> = {}): GameView {
-  return { name, plays: 1, dates: ['2024-01-06'], daysSince: 10, longestRun: 1, style: 'Shooter', tags: [], ...extra };
+  const slug = name.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'game';
+  return { name, plays: 1, dates: ['2024-01-06'], daysSince: 10, longestRun: 1, style: 'Shooter', tags: [], slug, rank: 1, ...extra };
 }
 
 const ALL = slice('all', 'All time', '2023-12-30', '2025-02-01');

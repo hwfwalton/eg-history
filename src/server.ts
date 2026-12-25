@@ -1,7 +1,12 @@
 // The web server behind the session history page: a fixed set of files from one folder, the page's
-// data as JSON, and CSV downloads. It is read-only, and the only input it takes is the request's
-// path, which is only ever compared with a table of known routes. No request path is joined onto a
-// folder, so there is nothing to traverse.
+// data as JSON, and CSV downloads. The page is served at "/", at "/games" (the games list) and at
+// each game's own address, "/games/<slug>": the same file every time, and its script draws the view
+// the address names. It is read-only, and the only input it takes is the request's path, which is
+// only ever compared with a table of known routes, or, for a game's address, with one strict pattern
+// (slug.ts) whose match is then looked up among the record's own games. No request path is joined
+// onto a folder, so there is nothing to traverse. Nothing of a request is echoed either, with one
+// exception: a Games address with one slash too many is redirected, and the Location header then
+// holds the slug that was asked for, after it has passed the pattern.
 
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
@@ -9,6 +14,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
 import { extname, join } from 'node:path';
 import { ART_ORIGIN } from './art.ts';
+import { GAMES_PATH, slugFromPath, withoutSlash } from './slug.ts';
 import type { HistoryData } from './types.ts';
 
 export interface ClientFile {
@@ -69,7 +75,8 @@ export function loadClientFiles(clientDir: string): Map<string, ClientFile> {
     if (!lstatSync(path).isFile()) continue;
     const body = name.endsWith('.ts') ? stripTypes(name, readFileSync(path, 'utf8')) : readFileSync(path);
     const etag = `"${createHash('sha256').update(body).digest('base64url')}"`;
-    // The page is "/" and nothing else, so it has one address (and one cache entry).
+    // The page is kept once, under "/" (never under "/index.html"). The handler answers with it at
+    // the Games addresses too: they are not files, so they are not listed here.
     files.set(name === INDEX_FILE ? '/' : clientRoute(name), { type, body, etag });
   }
   if (!files.has('/')) throw new Error(`History page: no ${INDEX_FILE} in ${clientDir}`);
@@ -94,11 +101,14 @@ export interface HistoryServerOptions {
 const DATA_ROUTE = '/api/history.json';
 const HEALTH_ROUTE = '/healthz';
 
+/** A request written as a plain path: one slash, then anything but a second slash or a backslash. */
+const PLAIN_PATH = /^\/(?![/\\])/;
+
 /** Download names become routes and go into a header, so they are kept to plain file names. */
 const DOWNLOAD_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
-// The page only ever loads its own files (and the games' box art from Steam's image server), so
-// everything else is switched off.
+// The page only ever loads its own files, and the games' pictures from Steam's image server (art.ts),
+// so everything else is switched off.
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
     `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: ${ART_ORIGIN}; connect-src 'self'; ` +
@@ -211,7 +221,8 @@ export function createHistoryHandler(options: HistoryServerOptions): (req: Incom
       throw new Error(`History page: bad download name ${JSON.stringify(name)} (use letters, digits, ".", "_" and "-", not starting with a dot)`);
     }
     const route = `/${name}`;
-    if (name === INDEX_FILE || loaded.has(route) || routes.has(route)) {
+    // "games" is a plain file name too, and a download of that name would hide the games list.
+    if (name === INDEX_FILE || route === GAMES_PATH || loaded.has(route) || routes.has(route)) {
       throw new Error(`History page: the download name "${name}" is already taken by the page`);
     }
     routes.set(route, async () => {
@@ -231,6 +242,20 @@ export function createHistoryHandler(options: HistoryServerOptions): (req: Incom
     }
   };
 
+  /** A game's address: the page, or the page with 404 when the record has no game there. */
+  async function gamePage(page: ClientFile, slug: string, ifNoneMatch: string | undefined): Promise<Reply> {
+    let known = true;
+    try {
+      // Looked up among the games, never as a key of an object: "constructor" is shaped like a slug.
+      known = (await getData()).games.some((game) => game.slug === slug);
+    } catch {
+      // The record can't be read. The page says so itself, as it does at "/"; the data route logs why.
+    }
+    if (known) return clientFileReply(page, ifNoneMatch);
+    // The page all the same, so that a stale link lands on the site: its script says there is no game here.
+    return { status: 404, headers: { 'Content-Type': page.type, 'Cache-Control': 'no-store' }, body: page.body };
+  }
+
   async function answer(req: IncomingMessage): Promise<Reply> {
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(405, 'Method not allowed', { Allow: 'GET, HEAD' });
     if (!hostAllowed(req.headers.host, options.allowedHosts ?? [])) return text(421, 'This page is not served under that name');
@@ -248,12 +273,28 @@ export function createHistoryHandler(options: HistoryServerOptions): (req: Incom
     const file = files.get(pathname);
     if (file) return clientFileReply(file, req.headers['if-none-match']);
 
+    // The Games section's addresses are the same page as "/": its script draws the view the address names.
+    // Only for a request written as a plain path. After "//" (or "/\") the URL parser reads a host
+    // name, so of "//host/games" it gives the path "/games", which is not the path in the visitor's
+    // address bar, and that is the one the page's script goes by. A request written as a whole URL
+    // names a host of its own. Both are answered like any unknown path.
+    if (PLAIN_PATH.test(req.url ?? '')) {
+      const page = files.get('/');
+      if (page && pathname === GAMES_PATH) return clientFileReply(page, req.headers['if-none-match']);
+      const slug = slugFromPath(pathname);
+      if (page && slug !== undefined) return gamePage(page, slug, req.headers['if-none-match']);
+      // One slash too many at the end. The Location is one of our own addresses, rebuilt from a slug
+      // that passed the pattern: nothing of the request as it was written goes into the header.
+      const meant = withoutSlash(pathname);
+      if (meant !== undefined) return text(308, 'Moved', { Location: meant });
+    }
+
     const route = routes.get(pathname);
     if (!route) return text(404, 'Not found');
     try {
       return await route();
     } catch (err) {
-      // `pathname` is one of our own route names here, so it is safe to log.
+      // `pathname` is one of our own route names here, so it is safe to log (a game's address never gets here).
       warn(`History page: ${pathname} failed`, err);
       return text(500, ERROR_TEXT);
     }
