@@ -5,3 +5,1034 @@
    A stand-in shares its box class with the picture it stands in for (gp-box, gp-poster-art,
    gp-thumb): that class carries only what the two have in common, and nothing here sets `display`
    or `background` on it. What is only for the picture goes under `img.<class>`. */
+
+/* ------------------------------------------------------------------------------------------
+   The page: back link, hero, two columns, similar games
+   ------------------------------------------------------------------------------------------ */
+
+.gp {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 0 24px;
+}
+
+.gp-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.gp-back .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* In the markup the main column comes first; a wide window puts the side column on the left. */
+.gp-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.gp-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* One column: the box art beside the facts card, the other-games block under them. */
+.gp-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gp-h3 {
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 650;
+}
+
+.gp-cap {
+  margin: 2px 0 10px;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+/* Tags in the facts card, session names in the table. */
+.gp-chip {
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--page);
+  color: var(--ink-2);
+  font-size: 0.6875rem;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------------------------------
+   Hero: the game's name over its wide art (is-art), over its banner blurred (is-banner), or on
+   its tint (is-plain). One markup for the three, so a picture that fails only changes the class
+   ------------------------------------------------------------------------------------------ */
+
+.gp-hero {
+  /* Where the name starts: at the main column's edge once the box art sits beside it. */
+  --gp-hero-left: 24px;
+  position: relative;
+  border-radius: 8px;
+}
+
+.gp-name {
+  font-size: 2.375rem;
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.gp-hero.is-art {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--wash);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+/* Sizes the box: the art's shape, never under 300px tall, and taller when a long name needs it.
+   The width is needed: a grid item with an aspect ratio is not stretched to its cell, and the
+   minimum height would then turn into a minimum width wider than a phone. */
+.gp-hero.is-art::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 100%;
+  aspect-ratio: 1240 / 400;
+  min-height: 300px;
+}
+
+.gp-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* The scrim is fixed, not a token: the name is white on it in both themes. The top margin keeps
+   that much of the art clear when a long name wraps. */
+.gp-hero.is-art .gp-hero-text {
+  grid-area: 1 / 1;
+  align-self: end;
+  position: relative;
+  margin-top: 96px;
+  padding: 80px 24px 20px var(--gp-hero-left);
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.64) calc(100% - 80px), rgba(0, 0, 0, 0));
+  color: #fff;
+}
+
+.gp-hero.is-banner {
+  background: #141414;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.gp-hero-blur {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.gp-hero-blur > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  min-height: 100%;
+  height: auto;
+  aspect-ratio: 460 / 215;
+  object-fit: cover;
+  transform: translate(-50%, -50%) scale(1.3);
+  filter: blur(36px);
+}
+
+.gp-hero-blur::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.gp-hero.is-banner .gp-hero-text {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 18px 28px;
+  min-height: 216px;
+  padding: 24px 24px 20px var(--gp-hero-left);
+  color: #fff;
+}
+
+/* The banner itself, sharp, beside the name. */
+.gp-hero-inset {
+  flex: 0 1 460px;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  aspect-ratio: 460 / 215;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.gp-hero.is-banner .gp-name {
+  flex: 1 1 300px;
+  min-width: 0;
+  font-size: 2.125rem;
+  line-height: 1.1;
+}
+
+.gp-hero.is-plain .gp-hero-text {
+  display: flex;
+  align-items: flex-end;
+  min-height: 168px;
+  padding: 24px 24px 20px var(--gp-hero-left);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tint, var(--neutral)) 16%, var(--surface));
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.gp-hero.is-plain .gp-name {
+  min-width: 0;
+  color: color-mix(in srgb, var(--tint, var(--ink-2)) 62%, var(--ink));
+}
+
+/* ------------------------------------------------------------------------------------------
+   Main column: the description and the stat tiles (the two session cards follow further down)
+   ------------------------------------------------------------------------------------------ */
+
+.gp-about {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+
+.gp-desc {
+  max-width: 68ch;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.gp-src {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+/* The tiles' frame and type are .tiles' and .tile's; here they wrap by their own width instead of
+   sitting in the History page's columns: four in a row, 3 + 1, 2 + 2, then one per row. */
+.gp-stats {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.gp-stats .tile {
+  flex: 1 1 210px;
+}
+
+/* ------------------------------------------------------------------------------------------
+   Side column: box art, facts card, the game's place and its neighbours
+   ------------------------------------------------------------------------------------------ */
+
+/* The picture and its stand-in. The hairline is an outline inside the edge: it is drawn over the
+   picture, where an inset shadow would lie under it. The ring in the page's colour cuts the box
+   out of the hero it overlaps on a wide window. */
+.gp-box {
+  position: relative;
+  flex: 0 0 150px;
+  width: 150px;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: 6px;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 4px var(--page);
+}
+
+img.gp-box {
+  display: block;
+  object-fit: cover;
+  background: var(--wash);
+}
+
+.gp-box-stand {
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+
+.gp-box-stand .ga-stand-initials {
+  font-size: 4rem;
+}
+
+.gp-facts {
+  flex: 999 1 200px;
+  min-width: 0;
+  /* Beside the 150px box art on a wide single column it would be mostly empty. */
+  max-width: 480px;
+  padding: 4px 14px;
+}
+
+.gp-row {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.gp-row + .gp-row {
+  border-top: 1px solid var(--border);
+}
+
+.gp-row > dt {
+  flex: 0 0 68px;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  line-height: 20px;
+}
+
+.gp-row > dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gp-row > .gp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* The tags start beside their label, as the other values do, when the widest one fits there on one
+   line; else they go under it and have the card's whole width. */
+.gp-row-tags {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.gp-row-tags > .gp-tags {
+  flex: 1 1 min-content;
+}
+
+.gp-tags > .gp-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gp-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0 10px;
+  text-decoration: none;
+}
+
+.gp-link .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.gp-others {
+  flex: 1 1 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.gp-rank {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+.gp-sibs {
+  display: flex;
+  gap: 12px;
+}
+
+.gp-sib {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 0 1 300px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.gp-sib:hover {
+  border-color: var(--muted);
+}
+
+/* The neighbour's box art, small, and its stand-in. */
+.gp-thumb {
+  flex: none;
+  width: 32px;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--border);
+  object-fit: cover;
+}
+
+.gp-thumb .ga-stand-initials {
+  font-size: 0.6875rem;
+}
+
+.gp-sib-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gp-sib-label {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+.gp-sib-name {
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------------------------------
+   Dot timeline: one dot per session on the record's time axis, a column per year. A chart of one
+   series, so it wears the first series colour; the table under it holds every value it shows
+   ------------------------------------------------------------------------------------------ */
+
+.tl-card {
+  /* The dots are sized by the card's own width (cqw). */
+  container-type: inline-size;
+}
+
+.tl-title {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.tl-sub {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.tl {
+  /* A dot takes the same share of a month's width on every card (--tl-month is a month's share of
+     the axis, in percent), never under 8px (7px on a narrow card, below). */
+  --tl-dot: clamp(8px, calc(var(--tl-month) * 0.77cqw), 12px);
+  --tl-step: calc(var(--tl-dot) + 3px);
+  /* Around each dot, in the card's colour: it keeps touching dots apart. */
+  --tl-ring: 2px;
+  /* Room over the dots for the flags: one line of them and some air. */
+  --tl-flags: 31px;
+  position: relative;
+  margin-top: 14px;
+}
+
+/* A whole number of pixels, so that every dot is round on every screen. */
+@supports (width: round(1px, 1px)) {
+  .tl {
+    --tl-dot: round(clamp(8px, calc(var(--tl-month) * 0.77cqw), 12px), 1px);
+  }
+}
+
+/* Two flags that would run into each other take two lines. */
+.tl.is-tight {
+  --tl-flags: 47px;
+}
+
+/* The years: each as wide as its share of the axis, with a hairline at its left edge. */
+.tl-axis {
+  display: flex;
+  box-shadow: inset -1px 0 0 var(--grid);
+}
+
+.tl-year {
+  flex: var(--grow) 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: inset 1px 0 0 var(--grid);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The plot's height; its bottom border is the axis line. */
+.tl-space {
+  align-self: stretch;
+  height: calc(var(--stack) * var(--tl-step) + var(--tl-flags));
+  margin-bottom: 5px;
+  border-bottom: 1px solid var(--axis);
+}
+
+/* On a phone a short first year is narrower than its label, which then reaches into the next
+   year: it lies over that year's hairline, not under it. */
+.tl-yl {
+  position: relative;
+}
+
+/* The game's sessions that year. Blank when none: the line stays. */
+.tl-yn {
+  min-height: 16px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* A year with only a sliver of the axis: its label is anchored inward, so it cannot hang out of the plot. */
+.tl-year.is-sliver:first-child {
+  align-items: flex-start;
+}
+
+.tl-year.is-sliver:last-child {
+  align-items: flex-end;
+}
+
+.tl-plot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--stack) * var(--tl-step) + var(--tl-flags));
+}
+
+/* `left` is the month's place on the axis. A month at an end of the axis may lie a little outside it
+   (timeline.ts), by 2px at most: the card's padding has room for that and half a dot. */
+.tl-dot,
+.tl-flag,
+.tl-pole {
+  left: clamp(-2px, var(--x), calc(100% + 2px));
+}
+
+.tl-dot {
+  position: absolute;
+  bottom: calc(var(--k) * var(--tl-step) + 4.5px);
+  width: var(--tl-dot);
+  height: var(--tl-dot);
+  margin-left: calc(var(--tl-dot) / -2);
+  border-radius: 50%;
+  background: var(--s1);
+  box-shadow: 0 0 0 var(--tl-ring) var(--surface);
+}
+
+/* The dot being read, and the dot of the table row under the pointer. */
+.tl-dot.is-active,
+.tl-dot.is-linked {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink);
+}
+
+/* The first and the last date, each on a pole down to its month's dots. A flag opens to the right of
+   its pole unless it is .is-centre or .is-left. */
+.tl-flag {
+  position: absolute;
+  top: 0;
+  padding: 0 5px;
+  background: var(--surface);
+  font-size: 0.75rem;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tl-flag.is-centre {
+  transform: translateX(-50%);
+}
+
+.tl-flag.is-left {
+  transform: translateX(-100%);
+}
+
+.tl-pole {
+  position: absolute;
+  top: 0;
+  bottom: calc(var(--n) * var(--tl-step) + 4px);
+  width: 1px;
+  background: var(--muted);
+}
+
+.tl-flag.is-low,
+.tl-pole.is-low {
+  top: 16px;
+}
+
+/* Under its label, not beside it. */
+.tl-pole.is-centre {
+  top: 18px;
+}
+
+.tl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin-top: 10px;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  text-wrap: balance;
+}
+
+.tl-key {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--s1);
+}
+
+/* On a narrow card neighbouring months lie about 4px apart, less than a dot: smaller dots with a thinner
+   ring leave enough of each in sight to count them. */
+@container (max-width: 640px) {
+  .tl {
+    --tl-dot: 7px;
+    --tl-ring: 1px;
+  }
+}
+
+/* On a narrow card a sliver's label would run into its neighbour's, and so would every year's once
+   the record is long: then only every second or third is printed. The counts stay. */
+@container (max-width: 640px) {
+  .tl-year.is-unlabelled > .tl-yl,
+  .tl-year.is-sliver > .tl-yl,
+  .tl-year.is-sliver > .tl-yn {
+    visibility: hidden;
+  }
+}
+
+/* On a very narrow card (a window under about 375px) the two flags collide. Both dates are in the
+   stat tiles right above. A short first year is narrower than its own label there, and the label
+   would touch the next year's: the years go down a size. */
+@container (max-width: 311px) {
+  .tl-flag,
+  .tl-pole {
+    display: none;
+  }
+
+  .tl-year {
+    font-size: 0.6875rem;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+   "Every session": the game's sessions, newest first. Table rows from a tablet up; on a phone each
+   session is a stacked block, as in the History page's tables
+   ------------------------------------------------------------------------------------------ */
+
+.gp-ses {
+  font-size: 0.8125rem;
+}
+
+.gp-ses tbody td {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* A row is washed under the pointer, and while its dot is the one being read. */
+.gp-ses tbody tr:hover,
+.gp-ses tr.is-hot {
+  background: var(--wash);
+}
+
+.gp-c-no {
+  width: 4%;
+}
+
+.gp-c-session {
+  width: 7%;
+}
+
+.gp-c-date {
+  width: 15%;
+}
+
+.gp-c-start {
+  width: 6%;
+}
+
+.gp-c-cost {
+  width: 24%;
+}
+
+.gp-c-notes {
+  width: 35%;
+}
+
+.gp-c-by {
+  width: 9%;
+}
+
+.gp-no,
+.gp-start,
+.gp-by {
+  color: var(--ink-2);
+}
+
+.gp-no,
+.gp-date,
+.gp-start {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A pasted link, say, breaks rather than widening the table. */
+.gp-cost,
+.gp-notes {
+  overflow-wrap: anywhere;
+}
+
+.gp-notes {
+  text-wrap: pretty;
+}
+
+/* The other games of a session of several. */
+.gp-also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+.gp-also > a {
+  color: var(--ink);
+}
+
+@media (max-width: 759px) {
+  .gp-ses,
+  .gp-ses tbody {
+    display: block;
+  }
+
+  .gp-ses thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* Number, session and date on one line; start and cost on the next; then the notes and who announced it. */
+  .gp-ses tbody tr {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 3px 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--grid);
+  }
+
+  .gp-ses tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .gp-ses tbody td {
+    display: block;
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .gp-ses tbody td:empty {
+    display: none;
+  }
+
+  .gp-ses tbody .gp-no {
+    grid-column: 1;
+  }
+
+  .gp-ses tbody .gp-session {
+    grid-column: 2;
+  }
+
+  .gp-ses tbody .gp-date {
+    grid-column: 3;
+    text-align: right;
+  }
+
+  .gp-ses tbody .gp-start {
+    grid-column: 1 / 3;
+  }
+
+  .gp-ses tbody .gp-cost {
+    grid-column: 3;
+    text-align: right;
+  }
+
+  .gp-ses td[data-label]::before {
+    content: attr(data-label) ' ';
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+   Similar games: one row of posters that scrolls sideways and reaches the window's edges
+   ------------------------------------------------------------------------------------------ */
+
+.gp-similar {
+  /* The posters are sized by the row's own width. */
+  container-type: inline-size;
+  padding-top: 14px;
+}
+
+.gp-similar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.gp-similar-head .gp-cap {
+  margin: 0;
+}
+
+/* The negative margins undo the page's side padding; the padding puts the first poster back in
+   line and keeps the posters' rings whole. */
+.gp-posters {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 6px -16px 0;
+  padding: 4px 16px 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--axis) transparent;
+}
+
+.gp-posters > li {
+  flex: none;
+}
+
+.gp-poster {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: var(--gp-poster, 148px);
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The picture and its stand-in. */
+.gp-poster-art {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+img.gp-poster-art {
+  display: block;
+  object-fit: cover;
+  background: var(--wash);
+}
+
+.gp-poster:hover .gp-poster-art {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.gp-poster-stand {
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+
+.gp-poster-stand .ga-stand-initials {
+  font-size: 2.5rem;
+}
+
+.gp-poster-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gp-poster-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.gp-poster-sub {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.gp-poster-sub > span {
+  white-space: nowrap;
+}
+
+/* At these widths the window's edge would fall between two posters, or just past one, and nothing
+   would show that the row goes on: slightly smaller posters leave a part of the next one in sight. */
+@container (288px <= width <= 340px) or (446px <= width <= 500px) or (608px <= width <= 662px) {
+  .gp-posters {
+    --gp-poster: 126px;
+  }
+}
+
+@container (762px <= width <= 816px) or (924px <= width <= 978px) or (1086px <= width <= 1140px) {
+  .gp-posters {
+    --gp-poster: 136px;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+   The view for an address no game has
+   ------------------------------------------------------------------------------------------ */
+
+.gp-missing {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 0 24px;
+}
+
+.gp-missing h2 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* ------------------------------------------------------------------------------------------
+   By the window's width: the narrowest phones first, then wider windows
+   ------------------------------------------------------------------------------------------ */
+
+/* Two buttons side by side would have no room for their labels on one line, nor for a long word. */
+@media (max-width: 423px) {
+  .gp-sibs {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .gp-sib {
+    flex: none;
+  }
+}
+
+@media (min-width: 760px) {
+  /* The page's side padding is 24px from here. */
+  .gp-posters {
+    margin-left: -24px;
+    margin-right: -24px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+@media (min-width: 1160px) {
+  .gp-cols {
+    grid-template-columns: 248px minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  /* Second in the markup, first on screen. Both are given their cell, so neither is auto-placed. */
+  .gp-side {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .gp-main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  /* 248px of side column and the 24px between the columns: the name lines up with the main column. */
+  .gp-hero {
+    --gp-hero-left: 272px;
+  }
+
+  /* The box art beside the name already shows the game. */
+  .gp-hero-inset {
+    display: none;
+  }
+
+  /* 124px of the box art lie over the hero. */
+  .gp-box {
+    flex: none;
+    width: 100%;
+    margin-top: -140px;
+  }
+
+  .gp-facts {
+    flex: none;
+    max-width: none;
+  }
+
+  .gp-sibs {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .gp-sib {
+    flex: none;
+    text-wrap: balance;
+  }
+}
+
+/* The dots are meaning carried by a background colour, which forced colours would remove. So are the
+   poles, the years' hairlines (shadows) and the wash of the row being read. */
+@media (forced-colors: active) {
+  .tl-dot,
+  .tl-key {
+    forced-color-adjust: none;
+  }
+
+  .tl-pole {
+    background: CanvasText;
+  }
+
+  .tl-year {
+    border-left: 1px solid GrayText;
+  }
+
+  .tl-year:last-child {
+    border-right: 1px solid GrayText;
+  }
+
+  .gp-ses tbody tr:hover,
+  .gp-ses tr.is-hot {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
