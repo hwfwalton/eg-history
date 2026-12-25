@@ -91,6 +91,63 @@ const data: HistoryData = {
   notes: [],
 };
 
+/** The same record with one game in it, for the Games addresses: its page is /games/pokemon-unite. */
+const gamesData: HistoryData = {
+  ...data,
+  games: [
+    {
+      name: 'Pokémon Unite',
+      plays: 1,
+      dates: ['2031-03-01'],
+      firstSession: 'TC12',
+      lastSession: 'TC12',
+      daysSince: 7,
+      longestRun: 1,
+      style: 'Arena',
+      tags: [],
+      slug: 'pokemon-unite',
+      rank: 1,
+    },
+  ],
+};
+
+/** Paths under or beside /games that are neither the list, a game's address, nor one of those with a slash too many. */
+const NOT_GAMES_ADDRESSES = [
+  '/games//',
+  '/games/Pokemon-Unite',
+  '/games/Pokemon-Unite/',
+  '/games/pokemon-unite//',
+  '/games/a/b',
+  '/games/a/b/',
+  '/games/a--b',
+  '/games/a--b/',
+  '/games/-a',
+  '/games/a-',
+  '/games/%70okemon-unite',
+  '/games/pok%C3%A9mon-unite',
+  '/games/pokemon-unite%2F',
+  '/games/pokemon-unite%00',
+  '/games/pokemon-unite;v=1',
+  '/games/__proto__',
+  '/games/a.css',
+  '/games/index.html',
+  '/games/main.ts',
+  '/gamesx',
+  '/gamesx/',
+  '/Games',
+  '/Games/',
+  '/GAMES/pokemon-unite',
+  '/games.html',
+  '/game',
+  '/game/pokemon-unite',
+  '/api/games',
+  '/games/pokemon-unite/api/history.json',
+  `/games/${'a'.repeat(81)}`,
+  `/games/${'a'.repeat(81)}/`,
+  `/games/${'a'.repeat(9_000)}`,
+  `/games/${'a'.repeat(9_000)}/`,
+];
+
 const servers: http.Server[] = [];
 
 /** Starts a server on a free local port and returns its base URL. */
@@ -621,6 +678,8 @@ describe('createHistoryHandler: what is not served', () => {
     '/%0d%0aX-Injected:%20yes',
     // Another scheme with no path at all: the pathname is empty.
     'foo://elsewhere.example',
+    // Shaped almost like a Games address.
+    ...NOT_GAMES_ADDRESSES,
   ])('answers 404 for %s', async (path) => {
     const res = await raw(await serve(), path);
     expect(res.status).toBe(404);
@@ -668,8 +727,8 @@ describe('createHistoryHandler: what is not served', () => {
   });
 
   it.each(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])('answers 405 for %s', async (method) => {
-    const base = await serve();
-    for (const path of ['/', '/api/history.json', '/nope']) {
+    const base = await serve({ getData: async () => gamesData });
+    for (const path of ['/', '/api/history.json', '/nope', '/games', '/games/pokemon-unite', '/games/no-such-game', '/games/', '/games/pokemon-unite/']) {
       const res = await fetch(`${base}${path}`, { method, body: method === 'OPTIONS' ? undefined : 'x=1' });
       expect(res.status).toBe(405);
       expect(res.headers.get('allow')).toBe('GET, HEAD');
@@ -682,8 +741,11 @@ describe('createHistoryHandler: what is not served', () => {
 
 describe('createHistoryHandler: HEAD and ETags', () => {
   it('answers HEAD like GET, without a body', async () => {
-    const base = await serve({ downloads: { 'sessions.csv': () => 'Date,Games\n' } });
-    for (const path of ['/', '/main.ts', '/api/history.json', '/sessions.csv', '/healthz', '/nope']) {
+    const base = await serve({ getData: async () => gamesData, downloads: { 'sessions.csv': () => 'Date,Games\n' } });
+    const paths = ['/', '/main.ts', '/api/history.json', '/sessions.csv', '/healthz', '/nope'];
+    // The games list, a game, no game at that address, and a slash too many.
+    paths.push('/games', '/games/pokemon-unite', '/games/no-such-game', '/games/', '/games/pokemon-unite/', '/games/Pokemon-Unite');
+    for (const path of paths) {
       const get = await raw(base, path);
       const head = await raw(base, path, 'HEAD');
       expect(head.status).toBe(get.status);
@@ -839,7 +901,7 @@ describe('createHistoryHandler: downloads', () => {
     },
   );
 
-  it.each(['styles.css', 'main.ts', 'favicon.svg', 'index.html', 'healthz'])('rejects the download name %s, which the page already uses', (name) => {
+  it.each(['styles.css', 'main.ts', 'favicon.svg', 'index.html', 'healthz', 'games'])('rejects the download name %s, which the page already uses', (name) => {
     expect(() => createHistoryHandler({ clientDir: makeClientDir(), getData: async () => data, downloads: { [name]: csv } })).toThrow(/already taken/);
   });
 
@@ -952,6 +1014,376 @@ describe('createHistoryHandler: downloads', () => {
   });
 });
 
+describe('createHistoryHandler: the Games addresses', () => {
+  /** Serves the record with one game, counting how often the data is asked for. */
+  async function serveGames(options: Partial<HistoryServerOptions> = {}) {
+    const calls = { count: 0 };
+    const base = await serve({
+      getData: async () => {
+        calls.count += 1;
+        return gamesData;
+      },
+      ...options,
+    });
+    return { base, calls };
+  }
+
+  it('serves the page at /games, exactly as at "/", without asking for the data', async () => {
+    const { base, calls } = await serveGames();
+    const home = await fetch(`${base}/`);
+    const res = await fetch(`${base}/games`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(res.headers.get('cache-control')).toBe('no-cache');
+    expect(res.headers.get('etag')).toBe(home.headers.get('etag'));
+    expect(res.headers.get('etag')).toMatch(/^"[A-Za-z0-9_-]+"$/);
+    expect(res.headers.get('content-length')).toBe(String(Buffer.byteLength(INDEX_HTML)));
+    expectSecurityHeaders(res.headers);
+    expect(await res.text()).toBe(INDEX_HTML);
+    expect(await home.text()).toBe(INDEX_HTML);
+
+    const etag = res.headers.get('etag') ?? '';
+    for (const header of [etag, `W/${etag}`, '*']) {
+      const unchanged = await fetch(`${base}/games`, { headers: { 'If-None-Match': header } });
+      expect(unchanged.status).toBe(304);
+      expect(unchanged.headers.get('etag')).toBe(etag);
+      expect(unchanged.headers.get('cache-control')).toBe('no-cache');
+      expect(await unchanged.text()).toBe('');
+    }
+    expect((await fetch(`${base}/games`, { headers: { 'If-None-Match': '"stale"' } })).status).toBe(200);
+    expect(calls.count).toBe(0);
+  });
+
+  it("serves the page at a game's address, after looking the game up", async () => {
+    const { base, calls } = await serveGames();
+    const etag = (await fetch(`${base}/`)).headers.get('etag') ?? '';
+    const res = await fetch(`${base}/games/pokemon-unite`);
+    expect(calls.count).toBe(1);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(res.headers.get('cache-control')).toBe('no-cache');
+    expect(res.headers.get('etag')).toBe(etag);
+    expect(res.headers.get('content-length')).toBe(String(Buffer.byteLength(INDEX_HTML)));
+    expectSecurityHeaders(res.headers);
+    expect(await res.text()).toBe(INDEX_HTML);
+
+    const unchanged = await fetch(`${base}/games/pokemon-unite`, { headers: { 'If-None-Match': `W/${etag}` } });
+    expect(unchanged.status).toBe(304);
+    expect(unchanged.headers.get('etag')).toBe(etag);
+    expect(await unchanged.text()).toBe('');
+    expect(calls.count).toBe(2);
+  });
+
+  it.each([
+    '/games/no-such-game',
+    '/games/pokemon',
+    '/games/pokemon-unite-2',
+    '/games/unite',
+    '/games/0',
+    // Names every object, and every list, has.
+    '/games/constructor',
+    '/games/tostring',
+    '/games/hasownproperty',
+    '/games/length',
+    '/games/some',
+    `/games/${'a'.repeat(80)}`,
+  ])('answers 404 with the page for %s, which no game has', async (path) => {
+    const warnings: string[] = [];
+    const { base, calls } = await serveGames({ log: { warn: (message) => warnings.push(message) } });
+    const etag = (await fetch(`${base}/`)).headers.get('etag') ?? '';
+
+    const res = await raw(base, path);
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers.etag).toBeUndefined();
+    expect(res.headers['content-length']).toBe(String(Buffer.byteLength(INDEX_HTML)));
+    expectSecurityHeaders(res.headers);
+    // The page, so that an old link still lands on the site. Nothing of the address is in it.
+    expect(res.body).toBe(INDEX_HTML);
+
+    // Never "not modified": the browser's copy of the page is not an answer to "is there a game here".
+    for (const header of [etag, `W/${etag}`, '*']) {
+      const again = await raw(base, path, 'GET', { headers: { 'If-None-Match': header } });
+      expect(again.status).toBe(404);
+      expect(again.body).toBe(INDEX_HTML);
+    }
+    expect(calls.count).toBe(4);
+    expect(warnings).toEqual([]);
+  });
+
+  it('finds a game by its slug only, among the games the data has now', async () => {
+    let current = gamesData;
+    const base = await serve({ getData: async () => current });
+    expect((await raw(base, '/games/pokemon-unite')).status).toBe(200);
+    // Not by its name, however it is written.
+    for (const path of ['/games/Pok%C3%A9mon%20Unite', '/games/Pok%C3%A9mon-Unite', '/games/pokémon-unite', '/games/1', '/games/arena']) {
+      expect((await fetch(`${base}${path}`)).status, path).toBe(404);
+    }
+
+    // The game was renamed in the record: its old address is gone, the new one is there.
+    const [game] = gamesData.games;
+    if (!game) throw new Error('the fixture has a game');
+    current = { ...gamesData, games: [{ ...game, name: 'Pokémon Unite!', slug: 'pokemon-unite-2' }, { ...game, name: 'constructor', slug: 'constructor', rank: 2 }] };
+    expect((await raw(base, '/games/pokemon-unite')).status).toBe(404);
+    expect((await raw(base, '/games/pokemon-unite-2')).status).toBe(200);
+    expect((await raw(base, '/games/constructor')).status).toBe(200);
+    current = { ...gamesData, games: [] };
+    expect((await raw(base, '/games/constructor')).status).toBe(404);
+  });
+
+  it("serves the page at a game's address when the record cannot be read, and logs nothing", async () => {
+    const warnings: string[] = [];
+    const log = { warn: (message: string) => warnings.push(message) };
+    const failing: HistoryServerOptions['getData'][] = [
+      () => Promise.reject(new Error('sessions.csv: made-up failure')),
+      () => {
+        throw new Error('thrown before any promise');
+      },
+      // Whatever it fails with, an Error or not.
+      () => Promise.reject('made-up text'),
+      () => Promise.reject(undefined),
+      (async () => undefined) as never,
+      (async () => ({ ...gamesData, games: 'not a list' })) as never,
+    ];
+    for (const getData of failing) {
+      const base = await serve({ getData, log });
+      const home = await fetch(`${base}/`);
+      for (const path of ['/games/pokemon-unite', '/games/no-such-game']) {
+        const res = await fetch(`${base}${path}`);
+        // As "/" does while the data fails: the page then says itself that it couldn't load the history.
+        expect(res.status).toBe(200);
+        expect(res.headers.get('etag')).toBe(home.headers.get('etag'));
+        expect(res.headers.get('cache-control')).toBe('no-cache');
+        expect(await res.text()).toBe(INDEX_HTML);
+      }
+      expect((await fetch(`${base}/games`)).status).toBe(200);
+    }
+    expect(warnings).toEqual([]);
+  });
+
+  it('waits for the data before answering for a game', async () => {
+    let finish = (): void => {};
+    const base = await serve({ getData: () => new Promise((resolve) => (finish = () => resolve(gamesData))) });
+    let answered = false;
+    const pending = raw(base, '/games/no-such-game').then((res) => {
+      answered = true;
+      return res;
+    });
+    await pause(30);
+    expect(answered).toBe(false);
+    // The list and the History page don't wait.
+    expect((await raw(base, '/games')).status).toBe(200);
+    finish();
+    expect((await pending).status).toBe(404);
+  });
+
+  it.each([
+    ['/games/', '/games'],
+    ['/games/pokemon-unite/', '/games/pokemon-unite'],
+    // The record is not consulted: whether a game is there is the answer of the address it points to.
+    ['/games/no-such-game/', '/games/no-such-game'],
+    ['/games/constructor/', '/games/constructor'],
+    [`/games/${'a'.repeat(80)}/`, `/games/${'a'.repeat(80)}`],
+    // The query string is not carried over.
+    ['/games/?q=x', '/games'],
+    ['/games/pokemon-unite/?theme=dark', '/games/pokemon-unite'],
+    ['/games/pokemon-unite/?next=//elsewhere.example/&x=%0d%0aX-Injected:%20yes', '/games/pokemon-unite'],
+    ['/games/?/games/elsewhere/', '/games'],
+  ])('redirects %s, with one slash too many, to %s', async (path, location) => {
+    const { base, calls } = await serveGames();
+    const res = await raw(base, path);
+    expect(res.status).toBe(308);
+    expect(res.headers.location).toBe(location);
+    expect(res.headers.location).toMatch(/^\/games(?:\/[a-z0-9-]+)?$/);
+    expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers.etag).toBeUndefined();
+    expect(res.headers['x-injected']).toBeUndefined();
+    expect(res.headers['content-length']).toBe('5');
+    expectSecurityHeaders(res.headers);
+    expect(res.body).toBe('Moved');
+    // Not even when the browser has the page already.
+    expect((await raw(base, path, 'GET', { headers: { 'If-None-Match': '*' } })).status).toBe(308);
+    expect(calls.count).toBe(0);
+  });
+
+  it('lands on the page when the redirect is followed', async () => {
+    const { base } = await serveGames();
+    const game = await fetch(`${base}/games/pokemon-unite/`);
+    expect(game.redirected).toBe(true);
+    expect(new URL(game.url).pathname).toBe('/games/pokemon-unite');
+    expect(game.status).toBe(200);
+    expect(await game.text()).toBe(INDEX_HTML);
+
+    const list = await fetch(`${base}/games/?q=unite`);
+    expect(`${new URL(list.url).pathname}${new URL(list.url).search}`).toBe('/games');
+    expect(list.status).toBe(200);
+
+    const missing = await fetch(`${base}/games/no-such-game/`);
+    expect(new URL(missing.url).pathname).toBe('/games/no-such-game');
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toBe(INDEX_HTML);
+  });
+
+  it.each(NOT_GAMES_ADDRESSES)('answers a plain 404 for %s, whatever games there are', async (path) => {
+    const { base, calls } = await serveGames();
+    const res = await raw(base, path);
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers.location).toBeUndefined();
+    expect(res.body).toBe('Not found');
+    expect(calls.count).toBe(0);
+  });
+
+  it('ignores the query string', async () => {
+    const { base } = await serveGames();
+    for (const path of ['/games?q=x&sort=name', '/games?', '/games/pokemon-unite?theme=dark', '/games/pokemon-unite?x=../../etc&y=/games/', '/games?style=Co-op%20%26%20more#gl-title']) {
+      const res = await fetch(`${base}${path}`);
+      expect(res.status, path).toBe(200);
+      expect(await res.text()).toBe(INDEX_HTML);
+    }
+    const missing = await fetch(`${base}/games/no-such-game?slug=pokemon-unite`);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('content-type')).toBe('text/html; charset=utf-8');
+  });
+
+  it('reads the path as the URL parser spells it, like every other address', async () => {
+    const { base } = await serveGames();
+    // "." and ".." segments and a backslash are resolved before anything is matched.
+    for (const path of ['/games/./pokemon-unite', '/games/x/../pokemon-unite', '/sub/../games/pokemon-unite', '/games\\pokemon-unite']) {
+      expect((await raw(base, path)).status, path).toBe(200);
+    }
+    expect((await raw(base, '/games/..')).body).toBe(INDEX_HTML);
+    expect((await raw(base, '/games/pokemon-unite/..')).headers.location).toBe('/games');
+    expect((await raw(base, '/games/pokemon-unite/../../styles.css')).body).toBe(STYLES_CSS);
+    expect((await raw(base, '/games/../../package.json')).status).toBe(404);
+    // Two slashes at the start make "games" a host name, and the rest some other path.
+    expect((await raw(base, '//games/pokemon-unite')).body).toBe('Not found');
+  });
+
+  it('only takes a request written as a plain path for a Games address', async () => {
+    const { base, calls } = await serveGames();
+    // After two slashes (or a slash and a backslash) the URL parser reads a host name, and what it
+    // gives as the path is not the path in the visitor's address bar, which the page's script goes
+    // by. A request written as a whole URL names a host of its own, this server's included. All are
+    // answered like any unknown path.
+    for (const path of [
+      '//elsewhere.example/games',
+      '//elsewhere.example/games/',
+      '//elsewhere.example/games?q=x',
+      '//elsewhere.example/games/pokemon-unite',
+      '//elsewhere.example/games/pokemon-unite/',
+      '//elsewhere.example/games/no-such-game',
+      '///games/pokemon-unite',
+      '/\\elsewhere.example/games',
+      '/\\elsewhere.example/games/pokemon-unite',
+      '/\\elsewhere.example/games/pokemon-unite/',
+      '/\\/games/pokemon-unite',
+      'http://elsewhere.example/games',
+      'http://elsewhere.example/games/pokemon-unite',
+      'http://elsewhere.example/games/pokemon-unite/',
+      `${base}/games/pokemon-unite`,
+    ]) {
+      const res = await raw(base, path);
+      expect([path, res.status, res.body]).toEqual([path, 404, 'Not found']);
+      expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+      expect(res.headers.location).toBeUndefined();
+      expectSecurityHeaders(res.headers);
+    }
+    expect(calls.count).toBe(0);
+    // One slash, and the same names further along, are an ordinary path.
+    expect((await raw(base, '/games/pokemon-unite?next=//elsewhere.example/games/x')).status).toBe(200);
+    expect((await raw(base, '/games//elsewhere.example/games/pokemon-unite')).body).toBe('Not found');
+  });
+
+  it('refuses another Host name before anything else', async () => {
+    const { base, calls } = await serveGames();
+    for (const path of ['/games', '/games/pokemon-unite', '/games/no-such-game', '/games/', '/games/pokemon-unite/']) {
+      const res = await raw(base, path, 'GET', { headers: { Host: 'evil.example' } });
+      expect(res.status, path).toBe(421);
+      expect(res.headers.location).toBeUndefined();
+      expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+      expect(res.body).not.toContain('<');
+    }
+    expect(calls.count).toBe(0);
+    // Under a name the owner allowed, the redirect still names no host at all.
+    const allowed = await serve({ getData: async () => gamesData, allowedHosts: ['nas.local'] });
+    const res = await raw(allowed, '/games/pokemon-unite/', 'GET', { headers: { Host: 'nas.local:8480' } });
+    expect([res.status, res.headers.location]).toEqual([308, '/games/pokemon-unite']);
+  });
+
+  it('logs nothing for any of them', async () => {
+    const warnings: string[] = [];
+    const base = await serve({ getData: async () => gamesData, log: { warn: (message) => warnings.push(message) } });
+    for (const path of ['/games', '/games/pokemon-unite', '/games/no-such-game', '/games/', '/games/%0d%0aforged-log-line', '/games/forged-log-line/']) {
+      await raw(base, path);
+    }
+    expect(warnings).toEqual([]);
+  });
+
+  it('serves a changed page at the Games addresses too, with reload', async () => {
+    const clientDir = makeClientDir();
+    const base = await serve({ clientDir, reload: true, getData: async () => gamesData });
+    const before = await fetch(`${base}/games`);
+    expect(await before.text()).toBe(INDEX_HTML);
+
+    const changed = '<!doctype html>\n<title>Sessions, changed</title>\n';
+    writeFileSync(join(clientDir, 'index.html'), changed);
+    for (const path of ['/games', '/games/pokemon-unite']) {
+      const after = await fetch(`${base}${path}`, { headers: { 'If-None-Match': before.headers.get('etag') ?? '' } });
+      expect(after.status).toBe(200);
+      expect(after.headers.get('etag')).not.toBe(before.headers.get('etag'));
+      expect(await after.text()).toBe(changed);
+    }
+    const missing = await fetch(`${base}/games/no-such-game`);
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toBe(changed);
+  });
+
+  it('reads the folder once without reload, for these addresses as for "/"', async () => {
+    const clientDir = makeClientDir();
+    const base = await serve({ clientDir, getData: async () => gamesData });
+    writeFileSync(join(clientDir, 'index.html'), '<!doctype html>\n<title>Sessions, changed</title>\n');
+    for (const path of ['/games', '/games/pokemon-unite', '/games/no-such-game']) expect(await (await fetch(`${base}${path}`)).text()).toBe(INDEX_HTML);
+  });
+
+  it('answers 500 at the Games addresses while the page itself is missing, with reload', async () => {
+    const clientDir = makeClientDir();
+    const base = await serve({ clientDir, reload: true, getData: async () => gamesData, log: { warn() {} } });
+    rmSync(join(clientDir, 'index.html'));
+    for (const path of ['/games', '/games/pokemon-unite', '/games/no-such-game', '/games/']) {
+      const res = await raw(base, path);
+      expect([path, res.status, res.body]).toEqual([path, 500, 'Something went wrong']);
+    }
+  });
+
+  it('keeps /games.csv for the download, and the list apart from it', async () => {
+    const base = await serve({ getData: async () => gamesData, downloads: { 'games.csv': (d) => `Game\n${d.games.map((g) => g.name).join('\n')}\n` } });
+    const csv = await fetch(`${base}/games.csv`);
+    expect(csv.status).toBe(200);
+    expect(csv.headers.get('content-type')).toBe('text/csv; charset=utf-8');
+    expect(csv.headers.get('content-disposition')).toBe('attachment; filename="games.csv"');
+    expect((await csv.text()).replace('\uFEFF', '')).toBe('Game\nPokémon Unite\n');
+
+    const list = await fetch(`${base}/games`);
+    expect(list.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(list.headers.get('content-disposition')).toBeNull();
+    expect(await list.text()).toBe(INDEX_HTML);
+  });
+
+  it('refuses a download that would take the list’s address, and allows the names beside it', () => {
+    const make = (name: string) => createHistoryHandler({ clientDir: makeClientDir(), getData: async () => gamesData, downloads: { [name]: () => 'made-up text' } });
+    expect(() => make('games')).toThrow(/"games" is already taken/);
+    for (const name of ['Games', 'games.txt', 'games-2031.csv', 'game']) expect(() => make(name)).not.toThrow();
+  });
+
+  it('does not list the Games addresses among the page’s files', () => {
+    expect([...loadClientFiles(makeClientDir()).keys()].filter((route) => route.startsWith('/games'))).toEqual([]);
+  });
+});
+
 describe('createHistoryHandler: reload', () => {
   it('picks up changed, new and removed files', async () => {
     const clientDir = makeClientDir();
@@ -1018,6 +1450,7 @@ describe('createHistoryHandler: reload', () => {
 describe('createHistoryHandler: every response', () => {
   it('has a Content-Length, is never chunked, and carries the security headers', async () => {
     const base = await serve({
+      getData: async () => gamesData,
       downloads: {
         'sessions.csv': () => 'Date,Games\n2031-03-01,Pokémon Unite\n',
         'broken.csv': () => {
@@ -1027,6 +1460,17 @@ describe('createHistoryHandler: every response', () => {
     });
     const cases: [method: string, path: string, status: number][] = [
       ['GET', '/', 200],
+      ['GET', '/games', 200],
+      ['GET', '/games/pokemon-unite', 200],
+      ['GET', '/games/no-such-game', 404],
+      ['GET', '/games/', 308],
+      ['GET', '/games/pokemon-unite/', 308],
+      ['GET', '/games/Pokemon-Unite', 404],
+      ['POST', '/games', 405],
+      ['HEAD', '/games', 200],
+      ['HEAD', '/games/pokemon-unite', 200],
+      ['HEAD', '/games/no-such-game', 404],
+      ['HEAD', '/games/', 308],
       ['GET', '/styles.css', 200],
       ['GET', '/api/history.json', 200],
       ['GET', '/sessions.csv', 200],

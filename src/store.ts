@@ -22,7 +22,7 @@ export interface HistoryStoreOptions {
   title: string;
   /** IANA timezone of the schedule: decides what "today" is. */
   timezone: string;
-  /** Looks up box art for the games of the last sessions (art.ts). Without it, the page draws stand-ins. */
+  /** Looks up what Steam has for the record's games (art.ts). Without it, the page draws stand-ins and has no descriptions. */
   art?: ArtLookup;
   /** How long computed data is reused before the files are read again. */
   maxAgeMs?: number;

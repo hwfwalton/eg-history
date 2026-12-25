@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isSlug } from './slug.ts';
 import { type HistoryInput, buildHistory, costKind, gamesExport, ordinal, sessionNumber, sessionsExport } from './stats.ts';
 import {
   AUTO_SOURCE,
@@ -467,8 +468,14 @@ describe('games', () => {
         link: 'https://example.com/duck-game',
         tags: ['Local Multiplayer', 'Pixel Graphics'],
         developer: 'Landon Podbielski',
+        slug: 'duck-game',
+        rank: 1,
+        run: { from: '2026-05-02', to: '2026-06-01', fromSession: 'EG7', toSession: 'EG9 RETRY', times: 1 },
       },
     ]);
+    // The only game: nothing is like it.
+    expect(data.games[0]).not.toHaveProperty('similar');
+    expect(data.games[0]).not.toHaveProperty('steam');
   });
 
   it('is Uncategorized, with no mode, for a game that has no row or an empty one', () => {
@@ -579,6 +586,478 @@ describe('games', () => {
       ['bean battles', 1], // Jan 3, and "b" before "Z" whatever the case
       ['Zeepkist', 1],
     ]);
+  });
+});
+
+describe('game addresses', () => {
+  const slugs = (data: HistoryData) => Object.fromEntries(data.games.map((g) => [g.name, g.slug]));
+
+  it('gives every game a slug of its own, made from its name', () => {
+    const names = ['Tiny Tanks', 'Sins of an Empire: Trilogy', 'Pokémon Unite', '"Quoted" Game', '<b>Bold</b> & Co', '=cmd|x', '404: Daybreak'];
+    const data = build([played('2026-01-03', names), played('2026-01-10', ['Tiny Tanks'])]);
+    expect(slugs(data)).toEqual({
+      'Tiny Tanks': 'tiny-tanks',
+      'Sins of an Empire: Trilogy': 'sins-of-an-empire-trilogy',
+      'Pokémon Unite': 'pokemon-unite',
+      '"Quoted" Game': 'quoted-game',
+      '<b>Bold</b> & Co': 'b-bold-b-co',
+      '=cmd|x': 'cmd-x',
+      '404: Daybreak': '404-daybreak',
+    });
+    for (const g of data.games) expect(isSlug(g.slug), g.name).toBe(true);
+    expect(new Set(data.games.map((g) => g.slug)).size).toBe(data.games.length);
+  });
+
+  it('numbers the later-played of two names that slug alike, however often each was played', () => {
+    const data = build([
+      played('2026-01-03', ['Portal']),
+      played('2026-01-10', ['Portal!']),
+      played('2026-01-17', ['Portal!']),
+      played('2026-01-24', ['Portal!', 'Portal 2']),
+    ]);
+    // Most played first, but the address went to the one played first.
+    expect(data.games.map((g) => [g.name, g.plays, g.slug])).toEqual([
+      ['Portal!', 3, 'portal-2'],
+      ['Portal 2', 1, 'portal-2-2'],
+      ['Portal', 1, 'portal'],
+    ]);
+  });
+
+  it('goes by the order inside a row for games first played in the same session', () => {
+    expect(slugs(build([played('2026-01-03', ['Portal!', 'Portal'])]))).toEqual({ 'Portal!': 'portal', Portal: 'portal-2' });
+    expect(slugs(build([played('2026-01-03', ['Portal', 'Portal!'])]))).toEqual({ Portal: 'portal', 'Portal!': 'portal-2' });
+  });
+
+  it('goes by the date, not by the order of the rows', () => {
+    const data = build([played('2026-01-10', ['Portal!']), played('2026-01-03', ['Portal'])]);
+    expect(slugs(data)).toEqual({ Portal: 'portal', 'Portal!': 'portal-2' });
+  });
+
+  it('never changes an address when sessions and games are added later', () => {
+    const sessions = [
+      played('2026-01-03', ['Portal', 'Rope Bridge', '原神']),
+      played('2026-01-10', ['Portal!', 'Tiny Tanks']),
+      noSession('2026-01-17'),
+      played('2026-01-24', ['Rope Bridge']),
+    ];
+    const before = build(sessions);
+    const after = build([
+      ...sessions,
+      // New games that slug like the old ones, played more often than any of them.
+      ...weekly('2026-02-07', 6).map((date) => played(date, ['PORTAL?', 'Rope-Bridge', '🎲', 'Tiny Tanks!', 'A New Game'])),
+    ]);
+    expect(after.games[0]?.plays).toBe(6);
+    expect(after.games).toHaveLength(before.games.length + 5);
+    for (const g of before.games) expect(gameNamed(after, g.name).slug, g.name).toBe(g.slug);
+    expect(slugs(after)).toMatchObject({
+      'PORTAL?': 'portal-3',
+      'Rope-Bridge': 'rope-bridge-2',
+      '🎲': 'game-2',
+      'Tiny Tanks!': 'tiny-tanks-2',
+      'A New Game': 'a-new-game',
+    });
+    expect(new Set(after.games.map((g) => g.slug)).size).toBe(after.games.length);
+  });
+
+  it('does not count a Special or cancelled row as the first play', () => {
+    const data = build([
+      special('2026-01-03', ['Portal!']),
+      cancelled('2026-01-10', { games: ['Portal!'] }),
+      played('2026-01-17', ['Portal']),
+      played('2026-01-24', ['Portal!']),
+    ]);
+    expect(slugs(data)).toEqual({ Portal: 'portal', 'Portal!': 'portal-2' });
+  });
+
+  it('calls a game with no Latin letters or digits in its name "game"', () => {
+    const data = build([played('2026-01-03', ['原神', '🎲 🎲', 'Game'])]);
+    expect(slugs(data)).toEqual({ '原神': 'game', '🎲 🎲': 'game-2', Game: 'game-3' });
+  });
+
+  it("isn't confused by names that are also properties of every object", () => {
+    const data = build([played('2026-01-03', ['__proto__', 'constructor', 'toString', 'hasOwnProperty'])]);
+    expect(Object.entries(slugs(data)).sort()).toEqual([
+      ['__proto__', 'proto'],
+      ['constructor', 'constructor'],
+      ['hasOwnProperty', 'hasownproperty'],
+      ['toString', 'tostring'],
+    ]);
+  });
+
+  it('keeps the slug of a very long name short', () => {
+    const long = `${'Very '.repeat(20_000)}Long Game`;
+    const data = build([played('2026-01-03', [long, `${long} 2`])]);
+    expect(data.games.map((g) => g.slug.length)).toEqual([64, 66]);
+    for (const g of data.games) expect(isSlug(g.slug)).toBe(true);
+  });
+});
+
+describe('rank', () => {
+  it('is the place in the list of games, from 1', () => {
+    const data = build([
+      played('2026-01-03', ['Rope Bridge', 'Tiny Tanks']),
+      played('2026-01-10', ['Mole Patrol', 'Tiny Tanks']),
+      played('2026-01-17', ['Paper Kites', 'Mole Patrol']),
+      played('2026-01-24', ['Tiny Tanks']),
+    ]);
+    expect(data.games.map((g) => [g.rank, g.name, g.plays])).toEqual([
+      [1, 'Tiny Tanks', 3],
+      [2, 'Mole Patrol', 2],
+      [3, 'Paper Kites', 1], // last played Jan 17
+      [4, 'Rope Bridge', 1],
+    ]);
+  });
+
+  it('gives games with the same number of plays different places, in the order of the list', () => {
+    const data = build([played('2026-01-03', ['Rope Bridge', 'Paper Kites', 'Mole Patrol', 'Tiny Tanks'])]);
+    expect(data.games.map((g) => [g.rank, g.name])).toEqual([
+      [1, 'Mole Patrol'],
+      [2, 'Paper Kites'],
+      [3, 'Rope Bridge'],
+      [4, 'Tiny Tanks'],
+    ]);
+    // The same order as the all-time ranking.
+    expect(slice(data, 'all').rankedGames.map((g) => g.name)).toEqual(data.games.map((g) => g.name));
+  });
+});
+
+describe("a game's longest run", () => {
+  it('is left out for a game that was never played twice in a row', () => {
+    const data = build([
+      played('2026-01-03', ['Tiny Tanks'], { session: 'TC1' }),
+      played('2026-01-10', ['Mole Patrol'], { session: 'TC2' }),
+      played('2026-01-17', ['Tiny Tanks'], { session: 'TC3' }),
+    ]);
+    for (const g of data.games) {
+      expect(g.longestRun).toBe(1);
+      expect(g).not.toHaveProperty('run');
+    }
+  });
+
+  it('carries the dates and the names of its first and last session', () => {
+    const data = build([
+      played('2026-01-03', ['Tiny Tanks'], { session: 'TC1' }),
+      played('2026-01-10', ['Tiny Tanks', 'Mole Patrol'], { session: 'TC2' }),
+      played('2026-01-17', ['Mole Patrol'], { session: 'TC3' }),
+      played('2026-01-24', ['Mole Patrol', 'Paper Kites'], { session: 'TC4' }),
+    ]);
+    expect(gameNamed(data, 'Tiny Tanks').run).toEqual({ from: '2026-01-03', to: '2026-01-10', fromSession: 'TC1', toSession: 'TC2', times: 1 });
+    expect(gameNamed(data, 'Tiny Tanks').longestRun).toBe(2);
+    expect(gameNamed(data, 'Mole Patrol').run).toEqual({ from: '2026-01-10', to: '2026-01-24', fromSession: 'TC2', toSession: 'TC4', times: 1 });
+    expect(gameNamed(data, 'Mole Patrol').longestRun).toBe(3);
+    expect(gameNamed(data, 'Paper Kites')).not.toHaveProperty('run');
+  });
+
+  it('is the latest of several runs of that length, and says how many there were', () => {
+    const data = build([
+      played('2026-01-03', ['Tiny Tanks'], { session: 'TC1' }),
+      played('2026-01-10', ['Tiny Tanks'], { session: 'TC2' }),
+      played('2026-01-17', ['Tiny Tanks'], { session: 'TC3' }),
+      played('2026-01-24', ['Mole Patrol'], { session: 'TC4' }),
+      played('2026-01-31', ['Tiny Tanks'], { session: 'TC5' }),
+      played('2026-02-07', ['Tiny Tanks'], { session: 'TC6' }),
+      played('2026-02-14', ['Mole Patrol'], { session: 'TC7' }),
+      played('2026-02-21', ['Tiny Tanks'], { session: 'TC8' }),
+      played('2026-02-28', ['Tiny Tanks'], { session: 'TC9' }),
+      played('2026-03-07', ['Tiny Tanks'], { session: 'TC10' }),
+      played('2026-03-14', ['Mole Patrol'], { session: 'TC11' }),
+      played('2026-03-21', ['Tiny Tanks'], { session: 'TC12' }),
+    ]);
+    // Two runs of three (and a shorter one between them, and a single session after): the second of the two.
+    expect(gameNamed(data, 'Tiny Tanks').run).toEqual({ from: '2026-02-21', to: '2026-03-07', fromSession: 'TC8', toSession: 'TC10', times: 2 });
+    expect(gameNamed(data, 'Tiny Tanks').longestRun).toBe(3);
+    expect(slice(data, 'all').longestRun).toEqual({ name: 'Tiny Tanks', length: 3, from: '2026-02-21', to: '2026-03-07' });
+  });
+
+  it('is the longest one, even when a shorter run of two or more came after it', () => {
+    const data = build([
+      played('2026-01-03', ['Tiny Tanks'], { session: 'TC1' }),
+      played('2026-01-10', ['Tiny Tanks'], { session: 'TC2' }),
+      played('2026-01-17', ['Tiny Tanks'], { session: 'TC3' }),
+      played('2026-01-24', ['Mole Patrol'], { session: 'TC4' }),
+      played('2026-01-31', ['Tiny Tanks'], { session: 'TC5' }),
+      played('2026-02-07', ['Tiny Tanks'], { session: 'TC6' }),
+    ]);
+    expect(gameNamed(data, 'Tiny Tanks').run).toEqual({ from: '2026-01-03', to: '2026-01-17', fromSession: 'TC1', toSession: 'TC3', times: 1 });
+    expect(gameNamed(data, 'Tiny Tanks').longestRun).toBe(3);
+  });
+
+  it('leaves out the name of a session that has none', () => {
+    const data = build([
+      played('2026-01-03', ['Tiny Tanks']),
+      played('2026-01-10', ['Tiny Tanks'], { session: 'TC2' }),
+      played('2026-01-17', ['Mole Patrol'], { session: 'TC3' }),
+      played('2026-01-24', ['Mole Patrol'], { session: '' }),
+      played('2026-01-31', ['Paper Kites']),
+      played('2026-02-07', ['Paper Kites']),
+    ]);
+    expect(gameNamed(data, 'Tiny Tanks').run).toEqual({ from: '2026-01-03', to: '2026-01-10', toSession: 'TC2', times: 1 });
+    expect(gameNamed(data, 'Tiny Tanks').run).not.toHaveProperty('fromSession');
+    expect(gameNamed(data, 'Mole Patrol').run).toEqual({ from: '2026-01-17', to: '2026-01-24', fromSession: 'TC3', times: 1 });
+    expect(gameNamed(data, 'Mole Patrol').run).not.toHaveProperty('toSession');
+    expect(gameNamed(data, 'Paper Kites').run).toEqual({ from: '2026-01-31', to: '2026-02-07', times: 1 });
+  });
+
+  it("isn't broken by an off week or a Special session inside it", () => {
+    const data = build([
+      played('2026-01-03', ['Tiny Tanks'], { session: 'TC1' }),
+      noSession('2026-01-10'),
+      special('2026-01-17', ['Mole Patrol'], { session: 'TC1.5' }),
+      cancelled('2026-01-24', { session: 'TC2' }),
+      played('2026-01-31', ['Tiny Tanks'], { session: 'TC3' }),
+    ]);
+    expect(gameNamed(data, 'Tiny Tanks').run).toEqual({ from: '2026-01-03', to: '2026-01-31', fromSession: 'TC1', toSession: 'TC3', times: 1 });
+  });
+
+  it('is broken by a Played session of another game, or of none', () => {
+    const data = build([
+      played('2026-01-03', ['Tiny Tanks'], { session: 'TC1' }),
+      played('2026-01-10', ['Mole Patrol'], { session: 'TC2' }),
+      played('2026-01-17', ['Tiny Tanks'], { session: 'TC3' }),
+      played('2026-01-24', [], { session: 'TC4' }),
+      played('2026-01-31', ['Tiny Tanks'], { session: 'TC5' }),
+    ]);
+    expect(gameNamed(data, 'Tiny Tanks')).toMatchObject({ plays: 3, longestRun: 1 });
+    expect(gameNamed(data, 'Tiny Tanks')).not.toHaveProperty('run');
+  });
+
+  it('counts two sessions on the same day as two', () => {
+    const data = build([played('2026-01-03', ['Tiny Tanks'], { session: 'TC1' }), played('2026-01-03', ['Tiny Tanks'], { session: 'TC1 RETRY' })]);
+    expect(gameNamed(data, 'Tiny Tanks').run).toEqual({ from: '2026-01-03', to: '2026-01-03', fromSession: 'TC1', toSession: 'TC1 RETRY', times: 1 });
+  });
+
+  it('counts runs of one game only, whatever else was played in those sessions', () => {
+    const data = build([
+      played('2026-01-03', ['Tiny Tanks', 'Mole Patrol'], { session: 'TC1' }),
+      played('2026-01-10', ['Mole Patrol', 'Tiny Tanks'], { session: 'TC2' }),
+      played('2026-01-17', ['Mole Patrol'], { session: 'TC3' }),
+    ]);
+    expect(gameNamed(data, 'Tiny Tanks').run).toEqual({ from: '2026-01-03', to: '2026-01-10', fromSession: 'TC1', toSession: 'TC2', times: 1 });
+    expect(gameNamed(data, 'Mole Patrol').run).toEqual({ from: '2026-01-03', to: '2026-01-17', fromSession: 'TC1', toSession: 'TC3', times: 1 });
+  });
+});
+
+describe('similar games', () => {
+  /** A record in which each game was played the given number of times: every game in the first week, fewer each week after. */
+  function playedTimes(counts: [name: string, plays: number][]): SessionRow[] {
+    const most = Math.max(...counts.map(([, plays]) => plays));
+    return weekly('2026-01-03', most).map((date, week) => played(date, counts.filter(([, plays]) => plays > week).map(([name]) => name)));
+  }
+  const similar = (data: HistoryData, name: string) => gameNamed(data, name).similar;
+
+  it('are the other games of the same style, most played first', () => {
+    const data = build(
+      playedTimes([
+        ['Tiny Tanks', 2],
+        ['Mole Patrol', 5],
+        ['Paper Kites', 3],
+        ['Rope Bridge', 4],
+        ['Glass Harbor', 1],
+        ['Owl Post', 6],
+      ]),
+      [
+        game('Tiny Tanks', 'Kart racer'),
+        game('Mole Patrol', 'Kart racer'),
+        game('Paper Kites', 'Kart racer'),
+        game('Rope Bridge', 'Kart racer'),
+        game('Glass Harbor', 'Kart racer'),
+        game('Owl Post', 'Rhythm'),
+      ],
+    );
+    expect(similar(data, 'Paper Kites')).toEqual({ by: 'style', games: ['Mole Patrol', 'Rope Bridge', 'Tiny Tanks', 'Glass Harbor'] });
+    expect(similar(data, 'Mole Patrol')).toEqual({ by: 'style', games: ['Rope Bridge', 'Paper Kites', 'Tiny Tanks', 'Glass Harbor'] });
+    // The only game of its style, and it has no tags.
+    expect(gameNamed(data, 'Owl Post')).not.toHaveProperty('similar');
+  });
+
+  it('are at most 12', () => {
+    const names = Array.from({ length: 15 }, (_, index) => `Kart ${String(index + 1).padStart(2, '0')}`);
+    const data = build(
+      [played('2026-01-03', names)],
+      names.map((name) => game(name, 'Kart racer')),
+    );
+    expect(similar(data, 'Kart 01')).toEqual({ by: 'style', games: names.slice(1, 13) });
+    expect(similar(data, 'Kart 15')).toEqual({ by: 'style', games: names.slice(0, 12) });
+    expect(similar(data, 'Kart 05')?.games).toEqual([...names.slice(0, 4), ...names.slice(5, 13)]);
+  });
+
+  it('are topped up with games that share two or more tags when the style has fewer than four others', () => {
+    const data = build(
+      playedTimes([
+        ['Tiny Tanks', 9],
+        ['Mole Patrol', 8],
+        ['Paper Kites', 7],
+        ['Rope Bridge', 6],
+        ['Glass Harbor', 5],
+        ['Owl Post', 4],
+        ['Moss Garden', 3],
+      ]),
+      [
+        game('Tiny Tanks', 'Kart racer', undefined, { tags: ['Cozy', 'Retro', 'Trains', 'Fishing'] }),
+        game('Mole Patrol', 'Kart racer', undefined, { tags: ['Cozy', 'Retro', 'Trains'] }),
+        // Other styles, in most-played order: two shared tags, one, two, three.
+        game('Paper Kites', 'Rhythm', undefined, { tags: ['Islands', 'Retro', 'Cozy'] }),
+        game('Rope Bridge', 'Rhythm', undefined, { tags: ['Cozy', 'Weather'] }),
+        game('Glass Harbor', 'Sandbox', undefined, { tags: ['Fishing', 'Trains'] }),
+        game('Owl Post', 'Deckbuilder', undefined, { tags: ['Trains', 'Fishing', 'Dice', 'Cozy'] }),
+        game('Moss Garden', 'Deckbuilder', undefined, { tags: [] }),
+      ],
+    );
+    // The same style first; then most shared tags first, and the most played first among equals.
+    expect(similar(data, 'Tiny Tanks')).toEqual({ by: 'style-tags', games: ['Mole Patrol', 'Owl Post', 'Paper Kites', 'Glass Harbor'] });
+    // One shared tag is not enough: "Rope Bridge" shares only Cozy with three games of other styles.
+    expect(similar(data, 'Rope Bridge')).toEqual({ by: 'style', games: ['Paper Kites'] });
+    // A game of the same style is listed once, however many tags it shares too.
+    expect(similar(data, 'Mole Patrol')).toEqual({ by: 'style-tags', games: ['Tiny Tanks', 'Paper Kites', 'Owl Post'] });
+    // No tags, so only its style.
+    expect(similar(data, 'Moss Garden')).toEqual({ by: 'style', games: ['Owl Post'] });
+  });
+
+  it.each([
+    [1, 'style-tags'],
+    [2, 'style-tags'],
+    [3, 'style-tags'],
+    [4, 'style'],
+  ] as const)('are topped up with %i other(s) of the style, up to three: similar by "%s"', (others, by) => {
+    // "Tiny Tanks", so many others of its style, and one game of another style that shares two tags with it.
+    const same = Array.from({ length: others }, (_, index) => `Kart ${index + 1}`);
+    const data = build(
+      [played('2026-01-03', ['Tiny Tanks', ...same, 'Owl Post']), played('2026-01-10', ['Tiny Tanks'])],
+      [
+        game('Tiny Tanks', 'Kart racer', undefined, { tags: ['Cozy', 'Retro'] }),
+        ...same.map((name) => game(name, 'Kart racer')),
+        game('Owl Post', 'Rhythm', undefined, { tags: ['Retro', 'Cozy'] }),
+      ],
+    );
+    expect(similar(data, 'Tiny Tanks')).toEqual({ by, games: by === 'style' ? same : [...same, 'Owl Post'] });
+  });
+
+  it('are not topped up when the style has four others', () => {
+    const data = build(
+      playedTimes([
+        ['Tiny Tanks', 6],
+        ['Mole Patrol', 5],
+        ['Paper Kites', 4],
+        ['Rope Bridge', 3],
+        ['Glass Harbor', 2],
+        ['Owl Post', 1],
+      ]),
+      [
+        game('Tiny Tanks', 'Kart racer', undefined, { tags: ['Cozy', 'Retro', 'Trains'] }),
+        game('Mole Patrol', 'Kart racer'),
+        game('Paper Kites', 'Kart racer'),
+        game('Rope Bridge', 'Kart racer'),
+        game('Glass Harbor', 'Kart racer'),
+        game('Owl Post', 'Rhythm', undefined, { tags: ['Cozy', 'Retro', 'Trains'] }),
+      ],
+    );
+    expect(similar(data, 'Tiny Tanks')).toEqual({ by: 'style', games: ['Mole Patrol', 'Paper Kites', 'Rope Bridge', 'Glass Harbor'] });
+    // The other way round there is nothing of its style, so the tags decide.
+    expect(similar(data, 'Owl Post')).toEqual({ by: 'tags', games: ['Tiny Tanks'] });
+  });
+
+  it('keep adding tag matches up to the 12, not just up to four', () => {
+    const others = Array.from({ length: 14 }, (_, index) => `Rhythm ${String(index + 1).padStart(2, '0')}`);
+    const data = build(
+      [played('2026-01-03', ['Tiny Tanks', 'Mole Patrol', ...others]), played('2026-01-10', ['Tiny Tanks', 'Mole Patrol'])],
+      [
+        game('Tiny Tanks', 'Kart racer', undefined, { tags: ['Cozy', 'Retro'] }),
+        game('Mole Patrol', 'Kart racer'),
+        ...others.map((name) => game(name, 'Rhythm', undefined, { tags: ['Retro', 'Cozy'] })),
+      ],
+    );
+    expect(similar(data, 'Tiny Tanks')).toEqual({ by: 'style-tags', games: ['Mole Patrol', ...others.slice(0, 11)] });
+  });
+
+  it('stay "the same style" when a small style has no tag matches', () => {
+    const data = build(
+      [played('2026-01-03', ['Tiny Tanks', 'Mole Patrol', 'Paper Kites'])],
+      [
+        game('Tiny Tanks', 'Kart racer', undefined, { tags: ['Cozy', 'Retro'] }),
+        game('Mole Patrol', 'Kart racer', undefined, { tags: ['Cozy', 'Retro'] }),
+        game('Paper Kites', 'Rhythm', undefined, { tags: ['Cozy', 'Trains'] }),
+      ],
+    );
+    expect(similar(data, 'Tiny Tanks')).toEqual({ by: 'style', games: ['Mole Patrol'] });
+    expect(gameNamed(data, 'Paper Kites')).not.toHaveProperty('similar');
+  });
+
+  it('count a tag once, however often it is listed, and compare tags as written', () => {
+    const data = build(
+      [played('2026-01-03', ['Tiny Tanks', 'Mole Patrol', 'Paper Kites', 'Rope Bridge'])],
+      [
+        game('Tiny Tanks', 'Kart racer', undefined, { tags: ['Cozy', 'Cozy', 'Retro'] }),
+        game('Mole Patrol', 'Rhythm', undefined, { tags: ['Cozy', 'Cozy', 'Trains'] }),
+        game('Paper Kites', 'Sandbox', undefined, { tags: ['cozy', 'RETRO', ' Retro'] }),
+        game('Rope Bridge', 'Deckbuilder', undefined, { tags: ['Retro', 'Cozy', 'Retro'] }),
+      ],
+    );
+    expect(similar(data, 'Tiny Tanks')).toEqual({ by: 'tags', games: ['Rope Bridge'] });
+    expect(gameNamed(data, 'Mole Patrol')).not.toHaveProperty('similar');
+    expect(gameNamed(data, 'Paper Kites')).not.toHaveProperty('similar');
+  });
+
+  it('never take "no style" for a style, but still match such games by their tags', () => {
+    const data = build(
+      [played('2026-01-03', ['Tiny Tanks', 'Mole Patrol', 'Paper Kites', 'Rope Bridge'])],
+      [
+        game('Tiny Tanks', undefined, undefined, { tags: ['Cozy', 'Retro'] }),
+        game('Mole Patrol', '', undefined, { tags: ['Retro', 'Cozy', 'Trains'] }),
+        game('Rope Bridge', 'Kart racer', undefined, { tags: ['Trains', 'Retro'] }),
+      ],
+    );
+    expect(data.games.map((g) => [g.name, g.style])).toEqual([
+      ['Mole Patrol', UNCATEGORIZED],
+      ['Paper Kites', UNCATEGORIZED],
+      ['Rope Bridge', 'Kart racer'],
+      ['Tiny Tanks', UNCATEGORIZED],
+    ]);
+    // "Paper Kites" has no row at all: it is like nothing, and nothing is like it.
+    expect(gameNamed(data, 'Paper Kites')).not.toHaveProperty('similar');
+    expect(similar(data, 'Tiny Tanks')).toEqual({ by: 'tags', games: ['Mole Patrol'] });
+    expect(similar(data, 'Mole Patrol')).toEqual({ by: 'tags', games: ['Rope Bridge', 'Tiny Tanks'] });
+    expect(similar(data, 'Rope Bridge')).toEqual({ by: 'tags', games: ['Mole Patrol'] });
+  });
+
+  it('only ever name other games of the record, each once', () => {
+    const names = Array.from({ length: 40 }, (_, index) => `Game ${index}`);
+    const styles = ['Kart racer', 'Rhythm', 'Sandbox', undefined];
+    const tags = ['Cozy', 'Retro', 'Trains', 'Fishing', 'Islands'];
+    const tag = (index: number) => tags[index % tags.length] ?? '';
+    const dates = weekly('2026-01-03', names.length);
+    const data = build(
+      names.map((name, index) => played(dates[index] ?? '', [name, names[(index * 7) % names.length] ?? name])),
+      [
+        ...names.map((name, index) => game(name, styles[index % styles.length], undefined, { tags: [tag(index), tag(index + 1), tag(index * 3)] })),
+        // Like many of them, but never played: it is in no list.
+        game('Never Played', 'Kart racer', undefined, { tags }),
+      ],
+    );
+    const known = new Set(data.games.map((g) => g.name));
+    expect(known.size).toBe(40);
+    for (const g of data.games) {
+      const listed = g.similar?.games ?? [];
+      expect(listed.length).toBeLessThanOrEqual(12);
+      expect(new Set(listed).size).toBe(listed.length);
+      expect(listed).not.toContain(g.name);
+      for (const name of listed) expect(known.has(name), name).toBe(true);
+      if (g.similar) expect(listed.length).toBeGreaterThan(0);
+    }
+    expect(data.games.filter((g) => g.similar).length).toBeGreaterThan(30);
+  });
+
+  it('do not change the record they are built from', () => {
+    const sessions = deepFreeze([
+      played('2026-01-03', ['Tiny Tanks', 'Mole Patrol'], { session: 'TC1' }),
+      played('2026-01-10', ['Tiny Tanks'], { session: 'TC2' }),
+    ]);
+    const games = deepFreeze([
+      game('Tiny Tanks', 'Kart racer', undefined, { tags: ['Cozy', 'Retro'] }),
+      game('Mole Patrol', 'Kart racer', undefined, { tags: ['Cozy', 'Retro'] }),
+    ]);
+    const data = build(sessions, games);
+    expect(similar(data, 'Tiny Tanks')).toEqual({ by: 'style', games: ['Mole Patrol'] });
+    expect(gameNamed(data, 'Tiny Tanks').run).toEqual({ from: '2026-01-03', to: '2026-01-10', fromSession: 'TC1', toSession: 'TC2', times: 1 });
   });
 });
 

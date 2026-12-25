@@ -117,31 +117,69 @@ describe('the record', () => {
   });
 });
 
-describe('game art', () => {
-  it('adds the art the lookup finds to the last sessions', async () => {
+describe('what Steam has for the games', () => {
+  const BANNER = { src: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/312530/header.jpg' };
+
+  it('adds what the lookup finds to the games, and its banner to the last sessions', async () => {
     write(SESSIONS_FILE, RECORD);
     write(GAMES_FILE, GAMES);
     const asked: number[][] = [];
     const art = {
       find: async (ids: readonly number[]) => {
         asked.push([...ids]);
-        return new Map([[312530, { src: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/312530/header.jpg' }]]);
+        return new Map([[312530, { banner: BANNER, description: 'A made-up description.', released: 2029 }]]);
       },
     };
     const data = await store({ at: '2031-01-20T20:00:00Z', art }).getData();
-    expect(asked).toEqual([[312530, 312530]]);
-    expect(data.recent.map((s) => [s.session, s.games[0]?.art?.src.endsWith('/312530/header.jpg')])).toEqual([
-      ['EG2', true],
-      ['EG1', true],
+    // One call for the whole record, each app once (the game is in both sessions).
+    expect(asked).toEqual([[312530]]);
+    expect(data.games.map((g) => [g.name, g.steam])).toEqual([['Duck Game', { banner: BANNER, description: 'A made-up description.', released: 2029 }]]);
+    expect(data.recent.map((s) => [s.session, s.games[0]?.art])).toEqual([
+      ['EG2', BANNER],
+      ['EG1', BANNER],
     ]);
   });
 
-  it('shows the record without art when the lookup fails', async () => {
+  it('asks about a game that is not in the last sessions too', async () => {
+    write(SESSIONS_FILE, `${HEADER}\nEG0,2030-12-28,10:30am,Played,Tiny Tanks,,,,,\n${RECORD.slice(HEADER.length + 1)}`);
+    write(GAMES_FILE, `${GAMES}Tiny Tanks,Shooter,Competitive,Steam,https://store.steampowered.com/app/424242/,,\n`);
+    const asked: number[][] = [];
+    const art = {
+      find: async (ids: readonly number[]) => {
+        asked.push([...ids]);
+        return new Map([[424242, { banner: BANNER }]]);
+      },
+    };
+    const data = await store({ at: '2031-01-20T20:00:00Z', art }).getData();
+    expect(asked.map((ids) => [...ids].sort())).toEqual([[312530, 424242]]);
+    expect(data.recent.map((s) => s.session)).toEqual(['EG2', 'EG1']);
+    expect(data.games.map((g) => [g.name, g.steam?.banner])).toEqual([
+      ['Duck Game', undefined],
+      ['Tiny Tanks', BANNER],
+    ]);
+  });
+
+  it('shows the record without any of it when the lookup fails', async () => {
     write(SESSIONS_FILE, RECORD);
     write(GAMES_FILE, GAMES);
     const art = { find: () => Promise.reject(new Error('offline')) };
     const data = await store({ at: '2031-01-20T20:00:00Z', art }).getData();
     expect(data.recent.map((s) => s.games[0]?.art)).toEqual([undefined, undefined]);
+    expect(data.games.map((g) => g.name)).toEqual(['Duck Game']);
+    expect(data.games[0]).not.toHaveProperty('steam');
+  });
+
+  it('computes the data again after invalidate(), with what the lookup has by then', async () => {
+    write(SESSIONS_FILE, RECORD);
+    write(GAMES_FILE, GAMES);
+    const known = new Map<number, { banner: { src: string } }>();
+    const s = store({ at: '2031-01-20T20:00:00Z', art: { find: async () => known } });
+    expect((await s.getData()).games[0]).not.toHaveProperty('steam');
+    // Steam's answer comes in after the page data was computed: index.ts then calls invalidate().
+    known.set(312530, { banner: BANNER });
+    expect((await s.getData()).games[0]).not.toHaveProperty('steam');
+    s.invalidate();
+    expect((await s.getData()).games[0]?.steam).toEqual({ banner: BANNER });
   });
 });
 

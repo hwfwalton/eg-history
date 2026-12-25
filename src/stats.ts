@@ -3,6 +3,7 @@
 //
 // Only 'Played' rows count as plays. 'Special' rows are listed (with their games, as play 0) but
 // count towards nothing; 'Cancelled' and 'No session' rows are "off" weeks.
+import { uniqueSlug } from './slug.ts';
 import {
   AUTO_SOURCE,
   COST_KINDS,
@@ -10,6 +11,7 @@ import {
   type CostKind,
   type DataNote,
   type GameInfo,
+  type GameRun,
   type GameView,
   type HistoryData,
   type Milestone,
@@ -18,6 +20,7 @@ import {
   type RecentSession,
   type SessionRow,
   type SessionView,
+  type SimilarGames,
   type Slice,
   type YearSummary,
 } from './types.ts';
@@ -41,6 +44,12 @@ const OVERDUE_MIN_PLAYS = 3;
 const OVERDUE_AFTER_DAYS = 365;
 /** How many games the "no style" note names before "and N more". */
 const NOTE_NAMES = 15;
+/** The most games listed as similar to one: the posters on a game's page. */
+const SIMILAR_MAX = 12;
+/** Fewer games of the same style than this are topped up with games that share store tags. */
+const SIMILAR_FEW = 4;
+/** How many store tags two games must share to be similar. */
+const SIMILAR_TAGS = 2;
 const UNKNOWN_MODE = 'Unknown';
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_MS = 24 * 3600_000;
@@ -281,19 +290,32 @@ const isOff = (entry: Entry): boolean => entry.view.status === 'Cancelled' || en
 // Games
 // ---------------------------------------------------------------------------------------------
 
+/** A game before it has its place in the list. */
+type Unranked = Omit<GameView, 'rank' | 'similar'>;
+
 /** Every game that was played, most played first. */
 function gameViews(entries: Entry[], today: string): GameView[] {
-  const longest = new Map<Game, number>();
-  for (const run of findRuns(entries.filter(isPlayed))) {
-    longest.set(run.game, Math.max(longest.get(run.game) ?? 0, run.length));
+  const sessions = entries.filter(isPlayed);
+  const runs = new Map<Game, Run[]>();
+  for (const run of findRuns(sessions)) {
+    const ofGame = runs.get(run.game) ?? [];
+    runs.set(run.game, ofGame);
+    ofGame.push(run);
   }
   const played = new Set(entries.flatMap((entry) => entry.played));
-  return [...played]
-    .map((game) => gameView(game, longest.get(game) ?? 1, today))
+  // First played first: a game added later never changes an address that is already out there.
+  // (Not in most-played order: that order changes every week.)
+  const taken = new Set<string>();
+  const sorted = [...played]
+    .map((game) => gameView(game, uniqueSlug(game.name, taken), topRun(runs.get(game) ?? [], sessions), today))
     .sort((a, b) => b.plays - a.plays || compare(b.dates.at(-1) ?? '', a.dates.at(-1) ?? '') || byName(a.name, b.name));
+  return sorted.map((game, index) => {
+    const similar = similarGames(game, sorted);
+    return { ...game, rank: index + 1, ...(similar && { similar }) };
+  });
 }
 
-function gameView(game: Game, longestRun: number, today: string): GameView {
+function gameView(game: Game, slug: string, top: { length: number; run?: GameRun }, today: string): Unranked {
   const first = game.plays[0];
   const last = game.plays.at(-1);
   const { where, developer } = game.info ?? {};
@@ -305,14 +327,45 @@ function gameView(game: Game, longestRun: number, today: string): GameView {
     ...(first?.session && { firstSession: first.session }),
     ...(last?.session && { lastSession: last.session }),
     daysSince: daysBetween(last?.date ?? today, today),
-    longestRun,
+    longestRun: top.length,
     style: game.style,
     ...(game.mode && { mode: game.mode }),
     ...(where && { where }),
     ...(link && { link }),
     tags: [...(game.info?.tags ?? [])],
     ...(developer && { developer }),
+    slug,
+    ...(top.run && { run: top.run }),
   };
+}
+
+/**
+ * The games like this one, for its page: the others of its style, most played first (`games` is in
+ * that order). A style with only a few games is topped up with games of other styles that share
+ * store tags with this one, most shared tags first. Undefined when nothing is like it.
+ */
+function similarGames(game: Unranked, games: readonly Unranked[]): SimilarGames | undefined {
+  const others = games.filter((other) => other !== game);
+  // "Uncategorized" is not a style: two games without one are not alike for that.
+  const styled = game.style !== UNCATEGORIZED;
+  const same = styled ? others.filter((other) => other.style === game.style) : [];
+  const byTags = same.length < SIMILAR_FEW ? sharingTags(game, styled ? others.filter((other) => other.style !== game.style) : others) : [];
+  const picked = [...same, ...byTags].slice(0, SIMILAR_MAX);
+  if (picked.length === 0) return undefined;
+  const by = same.length === 0 ? 'tags' : picked.length > same.length ? 'style-tags' : 'style';
+  return { by, games: picked.map((other) => other.name) };
+}
+
+/** Those of `others` that share enough store tags with a game, most shared tags first; ties keep their order. */
+function sharingTags(game: Unranked, others: readonly Unranked[]): Unranked[] {
+  // Tags are compared as written. Sets, so that a tag listed twice counts once.
+  const tags = new Set(game.tags);
+  if (tags.size < SIMILAR_TAGS) return [];
+  return others
+    .map((other) => ({ other, shared: [...new Set(other.tags)].filter((tag) => tags.has(tag)).length }))
+    .filter(({ shared }) => shared >= SIMILAR_TAGS)
+    .sort((a, b) => b.shared - a.shared)
+    .map(({ other }) => other);
 }
 
 /**
@@ -366,6 +419,30 @@ function findRuns(played: Entry[]): Run[] {
     open = stillOpen;
   }
   return runs;
+}
+
+/**
+ * One game's longest run, from all its runs in `sessions` (the sequence they were found in): its
+ * length, 1 when the game was never played twice in a row, and for a run of two or more its dates
+ * and the names of its first and last session. Of several runs that long, the most recent one.
+ */
+function topRun(runs: readonly Run[], sessions: readonly Entry[]): { length: number; run?: GameRun } {
+  const length = runs.reduce((most, run) => Math.max(most, run.length), 1);
+  if (length < 2) return { length };
+  const longest = runs.filter((run) => run.length === length);
+  const latest = longest.reduce((a, b) => (b.end > a.end ? b : a));
+  const first = sessions[latest.end - latest.length + 1]?.view;
+  const last = sessions[latest.end]?.view;
+  return {
+    length,
+    run: {
+      from: latest.from,
+      to: latest.to,
+      ...(first?.session && { fromSession: first.session }),
+      ...(last?.session && { toSession: last.session }),
+      times: longest.length,
+    },
+  };
 }
 
 /** The longest run of two or more sessions; on a tie, the most recent one. */

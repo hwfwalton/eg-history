@@ -27,10 +27,12 @@ const store = createHistoryStore({
   dir: config.dataDir,
   title: config.title,
   timezone: config.timezone,
-  // Box art for the "last session" card, from Steam's store API. When art arrives after the page
-  // data was computed without it, the data is computed again on the next request.
+  // What Steam has for the record's games (art, description, release year). When it arrives after
+  // the page data was computed without it, the data is computed again on the next request.
   art: createArtLookup({ log, onUpdate: () => store.invalidate() }),
 });
+// Read the record and ask Steam about its games now, so the first visitor's page already has the art.
+void store.getData().catch((err: unknown) => log.warn("History page: couldn't read the record at start", err));
 const handler = createHistoryHandler({
   clientDir: CLIENT_DIR,
   getData: () => store.getData(),
