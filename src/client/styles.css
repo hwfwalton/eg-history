@@ -1797,6 +1797,14 @@ a:hover .ga-name {
   background: var(--wash);
 }
 
+/* Beside a game's chip: the link to its page. */
+.picked-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 0.8125rem;
+}
+
 .status-tag,
 .tag {
   display: inline-block;

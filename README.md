@@ -2,9 +2,10 @@
 
 A web page with the record of a community's weekly game night: what was played last time, the most played
 games, favourites that are due a return, styles of game by year, every week at a glance, and searchable tables of every session and
-game. It is served from a folder of plain files (two CSV files and an optional `next.json`) by a small
-Node server with no dependencies, written in TypeScript all the way to the page's own script, with no build
-step (the server strips the types). The record is kept up to date by
+game. Its Games section lists every game played, and gives each one a page of its own with its art, a
+description and every session it was played in. It is served from a folder of plain files (two CSV files and
+an optional `next.json`) by a small Node server with no dependencies, written in TypeScript all the way to
+the page's own script, with no build step (the server strips the types). The record is kept up to date by
 [eg-discord-bot](https://github.com/hwfwalton/eg-discord-bot), which reads the community's Discord
 announcements; this site never talks to Discord and only reads the files, so it keeps working while the
 bot is down.
@@ -28,7 +29,9 @@ app; the page picks up changes within half a minute.
 
 - `games.csv` (optional), one row per game: `Game`, `Style` (your own genre label, e.g. "Social
   deduction"), `Mode` (Competitive, Co-op, …), `Where`, `Link`, `Tags` (comma-separated), `Developer`. A
-  game without a row is shown as "Uncategorized".
+  game without a row is shown as "Uncategorized". A game's page address is made from its name (see
+  [Addresses](#addresses)): correcting a name changes the address, and links to the old one then show "No
+  game at this address".
 
 Columns can be in any order and extra columns are ignored. Rows the page can't read (a bad date, say) are
 skipped and listed at the bottom of the page, with their line numbers. So is a row dated after today
@@ -68,6 +71,26 @@ The bot also keeps `next.json` up to date with the upcoming session, which the p
 announced session. The file is optional: when it is missing, isn't valid, or its `date` is before today
 (in `TIMEZONE`), the header just doesn't show a next session.
 
+## Addresses
+
+| Address | What it shows |
+| --- | --- |
+| `/` | History: the record over time. `?range=2024` opens it on one year (`recent`: the last 12 months). |
+| `/games` | Every game played. The search, order and style picked there are kept in the address (`?q=`, `?sort=`, `?style=`), so the list can be shared as it is. |
+| `/games/<name>` | One game, e.g. `/games/paper-kites` for "Paper Kites". |
+
+`?theme=light` or `dark` (anywhere) and `?density=cards`, `tiles` or `compact` (on `/games`) override what
+the visitor's browser remembers, for that visit.
+
+The name in a game's address is lower-case letters, digits and hyphens. It stays the same when sessions and
+games are added, but not when the game's name is corrected: the old address then answers 404, with a page
+that links to the list. When two names come out the same, the game played first gets the plain address and
+the other one a `-2`, so editing older rows of `sessions.csv` can swap the two if it changes which was played
+first. An address with one slash too many at the end (`/games/`) redirects to the one without.
+
+Every address serves the same page, and its script fills it in. So a link pasted into a chat app previews
+with the page's fixed title, not with the game's name or picture.
+
 ## Configuration
 
 Settings come from environment variables (see [`.env.example`](.env.example)). All of them are optional.
@@ -101,7 +124,10 @@ the browser tab; edits to the server restart it.
 
 `scripts/screenshot.sh <url> <out.png> [width] [height]` takes a screenshot with headless Chrome (macOS)
 and prints any console errors or Content-Security-Policy refusals, e.g. to check a section in dark mode:
-`scripts/screenshot.sh "http://127.0.0.1:8480/?theme=dark#weeks" /tmp/weeks.png`.
+`scripts/screenshot.sh "http://127.0.0.1:8480/?theme=dark#weeks" /tmp/weeks.png`. The Games section works
+the same way: `"http://127.0.0.1:8480/games?density=tiles&theme=dark"` for the list,
+`"http://127.0.0.1:8480/games/paper-kites?theme=light#tl-title"` for the timeline on a game's page (with
+`#…`, name a theme: without one the picture comes out blank).
 
 ## Deploying with Docker Compose
 
@@ -170,29 +196,34 @@ If you build from source on the NAS instead, note that files from a shared folde
 
 ## Who can see it
 
-Anyone who can reach the port. There is no login, and the page shows the `Notes` column, so keep it on
-your own network unless everything in the record is fine to publish. By default it listens on this machine
-only (`HOST`).
+Anyone who can reach the port. There is no login, and the page shows the `Notes` and `Announced by` columns,
+so keep it on your own network unless everything in the record is fine to publish. By default it listens on
+this machine only (`HOST`).
 
 The page answers under an IP address or `localhost`. To open it under a name (`nas.local`, a domain behind
 a reverse proxy), list the name in `ALLOWED_HOSTS`. Requests under any other name are refused: that stops a
 web page elsewhere from reading this one through a domain it controls that it points at your network
-(DNS rebinding). The server only answers `GET` and `HEAD` for its own fixed set of files, and sends a strict
-Content Security Policy.
+(DNS rebinding). The server only answers `GET` and `HEAD`, for its own fixed set of files and for the Games
+addresses: `/games`, and `/games/<name>` when it fits a strict pattern and is the address of a game in the
+record (any other answers 404). It sends a strict Content Security Policy.
 
-### Game art from Steam
+### What comes from Steam
 
-The "Last session" card (shown with All time, Last 12 months and the current year) shows the box art of
-the last session's games. For a game whose `Link` in `games.csv` is a Steam store page
-(`https://store.steampowered.com/app/<id>/`), the server asks Steam's public store API for the image's
-address (no key needed), keeps the answer for a day, and the visitor's browser loads the image from
-Steam's image server (`shared.akamai.steamstatic.com`, the one outside address the page's Content
-Security Policy allows). Any other game, or a Steam game when Steam doesn't answer within a few seconds,
-gets a tile with its initials instead (the page never waits on Steam for more than a moment; art that
-arrives later shows from the next load). What this sends outside: the server tells
-`api.steampowered.com` the app ids of the last sessions' Steam games, and visitors' browsers load the
-images from Steam's image server, which sees their IP address like any image host (but not the page they
-came from: no referrer is sent).
+For every game whose `Link` in `games.csv` is a Steam store page (`https://store.steampowered.com/app/<id>/`),
+the server asks Steam's public store API (no key needed) for the addresses of three pictures (the banner,
+the box art and a wide one for the top of the game's page), the short description and the release year. It
+asks when it starts, and keeps the answer for a day. The visitor's browser loads the pictures from Steam's
+image server (`shared.akamai.steamstatic.com`, the one outside address the page's Content Security Policy
+allows).
+
+Any other game, one Steam has nothing for, and every game until Steam has answered, gets its initials on a
+colour instead of pictures, and no description or year. The page never waits on Steam for more than a
+moment; what arrives later shows from the next load.
+
+What this sends outside: the server tells `api.steampowered.com` the app ids of all the record's Steam
+games, and nothing else about the record. Visitors' browsers load the pictures (on the games list, about one
+per game as they scroll) from Steam's image server, which sees their IP address like any image host (but not
+the page they came from: no referrer is sent).
 
 ## License
 
