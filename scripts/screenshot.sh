@@ -4,9 +4,16 @@
 #
 # Usage: scripts/screenshot.sh <url> <out.png> [width=1280] [height=900]
 #   e.g. scripts/screenshot.sh "http://127.0.0.1:8480/?theme=dark#weeks" /tmp/weeks.png
-# - ?theme=light or ?theme=dark forces the theme; ?range=2024 picks a range; #<section id> scrolls to a
-#   section (ids: header, range, numbers, last-session, most-played, styles, cost, modes, overdue,
-#   play-history, years, styles-by-year, weeks, milestones, sessions, games, notes).
+#        scripts/screenshot.sh "http://127.0.0.1:8480/games?density=tiles&theme=dark" /tmp/tiles.png
+#        scripts/screenshot.sh "http://127.0.0.1:8480/games/paper-kites?theme=light#tl-title" /tmp/timeline.png
+# - ?theme=light or ?theme=dark forces the theme; #<id> scrolls to that part of the page. Use the two
+#   together: without ?theme= a scrolled page comes out blank (src/client/theme.ts says why).
+# - History (/): ?range=2024 picks a range; ids: header, range, numbers, last-session, most-played, styles,
+#   cost, modes, overdue, play-history, years, styles-by-year, weeks, milestones, sessions, games, notes.
+# - The games list (/games): ?density=cards, tiles or compact, ?q=, ?sort=recent, newest or name, ?style=;
+#   id: gl-title.
+# - A game's page (/games/<name>): ids: gp-name, tl-title (the timeline), gp-ses-title (the table),
+#   gp-similar-title.
 # - The window is the viewport, not the whole page: shoot sections one at a time.
 # - Headless Chrome won't go narrower than 500px: a smaller width is a 500px layout cropped on the right.
 #   Check phone widths in a real browser instead.

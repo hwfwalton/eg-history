@@ -8,7 +8,7 @@ import type { GameSortKey, RowKind, SessionFilter, SortDir } from './data.ts';
 import { append, button, h, time } from './dom.ts';
 import type { Child } from './dom.ts';
 import { ago, count, formatDate, formatDay, playMarker, plural, shownOf } from './format.ts';
-import { gameLink } from './page.ts';
+import { gameAnchor } from './gameart.ts';
 
 const PAGE = 50;
 const AUTO_HINT = 'Added by the bot from the announcement; not checked by hand';
@@ -131,12 +131,14 @@ export function sessionsCard(ctx: Ctx): SessionsSection {
     if (!slice) return;
     const inRange = sessionsIn(ctx.data.sessions, slice);
     const rows = filterSessions(inRange, filter);
+    const pickedGame = filter.game === undefined ? undefined : ctx.game(filter.game);
     picked.replaceChildren(
       ...(filter.game !== undefined
         ? [
             pickedChip('Game', filter.game, () => {
               delete filter.game;
             }),
+            ...(pickedGame ? [gameAnchor(pickedGame, { class: 'picked-link', attrs: { 'aria-label': `${pickedGame.name}: game page` } }, 'Game page')] : []),
           ]
         : []),
       ...(filter.style !== undefined
@@ -241,7 +243,7 @@ function gameRow(game: GameView): HTMLTableRowElement {
   return h(
     'tr',
     null,
-    h('th', { class: 'c-name', attrs: { scope: 'row' } }, gameLink(game.name, game.link), tags ? h('span', { class: 'tags' }, tags) : null),
+    h('th', { class: 'c-name', attrs: { scope: 'row' } }, gameAnchor(game, null, game.name), tags ? h('span', { class: 'tags' }, tags) : null),
     h('td', { class: 'num', attrs: label(1) }, count(game.plays)),
     h('td', { class: 'nowrap', attrs: label(2) }, dateCell(game.dates[0])),
     h('td', { class: 'nowrap', attrs: label(3) }, dateCell(game.dates.at(-1))),
