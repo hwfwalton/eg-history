@@ -1,8 +1,9 @@
 // What every section of the dashboard shares: the card frame (title, scope, caption), the legend,
-// the "Show as table" switch, and the button a game's name becomes.
+// the "Show as table" switch, and the link a game's name becomes.
 
 import type { GameView, HistoryData, SessionView, Slice } from '../types.ts';
-import { button, h, icon, srOnly } from './dom.ts';
+import { button, h, icon } from './dom.ts';
+import { gameAnchor } from './gameart.ts';
 
 /** The scope label of the cards the range filter doesn't change. */
 export const WHOLE = 'Whole record';
@@ -13,8 +14,7 @@ export interface Ctx {
   game(name: string): GameView | undefined;
   /** The session a game was played in on a date. */
   findSession(date: string, game: string): SessionView | undefined;
-  /** Filters the sessions table to one game (or one style) and goes there. */
-  showGame(name: string): void;
+  /** Filters the sessions table to one style and goes there. */
   showStyle(style: string): void;
   /** Selects the range that covers the whole record. */
   showEverything(): void;
@@ -103,9 +103,10 @@ export function emptyNote(text: string): HTMLParagraphElement {
   return h('p', { class: 'empty' }, text);
 }
 
-/** A game's name as a button that lists its sessions in the table further down. */
-export function gameButton(ctx: Ctx, name: string): HTMLButtonElement {
-  return button({ class: 'pick', on: { click: () => ctx.showGame(name) } }, name, srOnly(': show its sessions'));
+/** A game's name as a link to its page. A name the record has no game for has no page: it stays plain text. */
+export function gameName(ctx: Ctx, name: string): HTMLElement {
+  const game = ctx.game(name);
+  return game ? gameAnchor(game, { class: 'pick' }, name) : h('span', null, name);
 }
 
 /** A search field that calls `onInput` with its text as the visitor types. */

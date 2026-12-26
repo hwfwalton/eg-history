@@ -3,7 +3,7 @@
 // is marked on them (the rest is toned down).
 
 import type { GameView, SessionView, Slice } from '../types.ts';
-import { WHOLE, card, emptyNote, expandButton, gameButton, legend } from './card.ts';
+import { WHOLE, card, emptyNote, expandButton, gameName, legend } from './card.ts';
 import type { Ctx, Section } from './card.ts';
 import { ALL_KEY, coversEverything, inSlice, pickSlice, weekGrid, weekKey, yearsIn } from './data.ts';
 import type { WeekCell } from './data.ts';
@@ -67,7 +67,7 @@ function stripChart(ctx: Ctx, games: readonly GameView[], scale: StripScale): St
     return h(
       'li',
       { class: 'strip-row' },
-      h('div', { class: 'strip-label' }, gameButton(ctx, game.name), h('span', { class: 'strip-n', attrs: { title: 'Sessions played' } }, count(game.plays))),
+      h('div', { class: 'strip-label' }, gameName(ctx, game.name), h('span', { class: 'strip-n', attrs: { title: 'Sessions played' } }, count(game.plays))),
       track,
     );
   });

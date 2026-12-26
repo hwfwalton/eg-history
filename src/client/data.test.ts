@@ -140,10 +140,9 @@ describe('filtering sessions', () => {
     expect(matchesSession(SESSIONS[4] as SessionView, { query: 'tanks', kind: 'all' })).toBe(true);
   });
 
-  it('narrows to exactly one game or one style', () => {
-    expect(filterSessions(SESSIONS, { query: '', kind: 'all', game: 'Tiny Tanks' }).map((row) => row.session)).toEqual(['MG3', 'MG1']);
-    expect(filterSessions(SESSIONS, { query: '', kind: 'all', game: 'Tiny' })).toEqual([]);
+  it('narrows to exactly one style', () => {
     expect(filterSessions(SESSIONS, { query: '', kind: 'all', style: 'Co-op puzzle' }).map((row) => row.session)).toEqual(['MG3', 'MG2']);
+    expect(filterSessions(SESSIONS, { query: '', kind: 'all', style: 'Co-op' })).toEqual([]);
   });
 });
 

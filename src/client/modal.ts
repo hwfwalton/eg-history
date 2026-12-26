@@ -43,7 +43,8 @@ export interface ModalOptions {
   caption: string;
   /**
    * Draws the list for a range. The Ctx it gets closes the modal before going elsewhere on the page
-   * (a game's name opens its sessions in the table further down).
+   * (a style's name opens its sessions in the table further down). A link in the list needs none of
+   * that: the router closes the modal when it follows one.
    */
   build: (ctx: Ctx, slice: Slice) => ModalContent;
   /** Gets the focus back when the modal closes. */
@@ -64,7 +65,6 @@ export function openGamesModal(ctx: Ctx, options: ModalOptions): void {
   };
   const inner: Ctx = {
     ...ctx,
-    showGame: (name) => leave(() => ctx.showGame(name)),
     showStyle: (style) => leave(() => ctx.showStyle(style)),
     showEverything: () => leave(() => ctx.showEverything()),
   };
