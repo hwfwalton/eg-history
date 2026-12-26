@@ -56,7 +56,9 @@ Docker Compose (see the README). Personal, uncommitted notes (servers, deploymen
     `img.<class>`.
 - A strict CSP is sent (no inline scripts or styles), and everything from the record and from Steam goes into
   the page as text (`textContent`), never as HTML. Only http(s) links from `games.csv` are kept. Pictures
-  come only from `ART_ORIGIN`, at addresses `art.ts` builds from file names it has checked.
+  come only from `ART_ORIGIN`, at addresses `art.ts` builds from file names it has checked. The one outside
+  script allowed is Cloudflare Web Analytics (`ANALYTICS_ORIGIN` in `server.ts`), which Cloudflare adds to the
+  page itself; it also needs `Referrer-Policy` to stay `same-origin`, not `no-referrer`.
 - The server is read-only: requests are only ever matched against a fixed table of routes, never joined onto
   a folder. The one exception to the table is a game's address: a strict pattern, then looked up among the
   record's games (`Array.some`, never as an object key). An unknown game is a 404 with the page as its body.

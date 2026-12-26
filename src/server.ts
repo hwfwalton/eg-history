@@ -107,14 +107,25 @@ const PLAIN_PATH = /^\/(?![/\\])/;
 /** Download names become routes and go into a header, so they are kept to plain file names. */
 const DOWNLOAD_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
-// The page only ever loads its own files, and the games' pictures from Steam's image server (art.ts),
-// so everything else is switched off.
+/**
+ * Where Cloudflare Web Analytics loads its script from. Cloudflare adds the script tag to the page on its
+ * way through the tunnel, if that is switched on there; nothing here does. The whole host, because the
+ * address Cloudflare adds has a version after the file name (/beacon.min.js/v...), which a rule for the
+ * file alone would refuse. What the script counts goes to /cdn-cgi/rum under the page's own name, which
+ * Cloudflare answers itself: connect-src 'self' covers it.
+ */
+const ANALYTICS_ORIGIN = 'https://static.cloudflareinsights.com';
+
+// The page only ever loads its own files, the games' pictures from Steam's image server (art.ts), and
+// Cloudflare's analytics script, so everything else is switched off.
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: ${ART_ORIGIN}; connect-src 'self'; ` +
+    `default-src 'none'; script-src 'self' ${ANALYTICS_ORIGIN}; style-src 'self'; img-src 'self' data: ${ART_ORIGIN}; connect-src 'self'; ` +
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
+  // Other sites are never told which page a visitor came from. The page's own address is, because
+  // Cloudflare Web Analytics only takes counts that say which site they are from.
+  'Referrer-Policy': 'same-origin',
   'X-Robots-Tag': 'noindex, nofollow',
 };
 

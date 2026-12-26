@@ -194,10 +194,10 @@ const dataUrl = (js: string) => `data:text/javascript;base64,${Buffer.from(js).t
 function expectSecurityHeaders(headers: Headers | http.IncomingHttpHeaders): void {
   const get = (name: string) => (headers instanceof Headers ? headers.get(name) : headers[name]);
   expect(get('content-security-policy')).toBe(
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://shared.akamai.steamstatic.com; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data: https://shared.akamai.steamstatic.com; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   );
   expect(get('x-content-type-options')).toBe('nosniff');
-  expect(get('referrer-policy')).toBe('no-referrer');
+  expect(get('referrer-policy')).toBe('same-origin');
   expect(get('x-robots-tag')).toBe('noindex, nofollow');
 }
 

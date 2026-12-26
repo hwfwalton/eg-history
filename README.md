@@ -176,6 +176,14 @@ The page has no login. To limit it to certain people, add a Cloudflare Access ap
 (**Zero Trust → Access → Applications**). The tunnel doesn't need the `ports` line; remove it if the page
 should only be reachable through Cloudflare.
 
+#### Counting visits
+
+Cloudflare Web Analytics (free) counts page views, including moves between the page's sections. In the
+Cloudflare dashboard, open **Web Analytics → Add a site**, pick the domain and keep the automatic setup:
+Cloudflare then adds its script to the page on the way through the tunnel. The page's headers already allow
+it, and nothing is counted until you turn it on. Visits that don't go through Cloudflare (on your own
+network, by IP address) are never counted, nor are visitors whose ad blocker stops the script.
+
 ### On a UGREEN NAS (UGOS)
 
 The site is its own Docker project, next to the bot's, and reads the bot's record folder:
@@ -205,7 +213,9 @@ a reverse proxy), list the name in `ALLOWED_HOSTS`. Requests under any other nam
 web page elsewhere from reading this one through a domain it controls that it points at your network
 (DNS rebinding). The server only answers `GET` and `HEAD`, for its own fixed set of files and for the Games
 addresses: `/games`, and `/games/<name>` when it fits a strict pattern and is the address of a game in the
-record (any other answers 404). It sends a strict Content Security Policy.
+record (any other answers 404). It sends a strict Content Security Policy: besides its own files, the page
+may only load pictures from Steam and the script of Cloudflare Web Analytics
+([Counting visits](#counting-visits)).
 
 ### What comes from Steam
 
@@ -213,8 +223,8 @@ For every game whose `Link` in `games.csv` is a Steam store page (`https://store
 the server asks Steam's public store API (no key needed) for the addresses of three pictures (the banner,
 the box art and a wide one for the top of the game's page), the short description and the release year. It
 asks when it starts, and keeps the answer for a day. The visitor's browser loads the pictures from Steam's
-image server (`shared.akamai.steamstatic.com`, the one outside address the page's Content Security Policy
-allows).
+image server (`shared.akamai.steamstatic.com`, the only outside address the page's Content Security Policy
+allows pictures from).
 
 Any other game, one Steam has nothing for, and every game until Steam has answered, gets its initials on a
 colour instead of pictures, and no description or year. The page never waits on Steam for more than a
