@@ -128,8 +128,6 @@ export interface SessionFilter {
   /** Free text: matches a game, the session's name, a style or the notes. */
   query: string;
   kind: RowKind;
-  /** Only sessions of exactly this game. */
-  game?: string;
   /** Only sessions with a game of exactly this style. */
   style?: string;
 }
@@ -141,7 +139,6 @@ export function isOffWeek(session: SessionView): boolean {
 export function matchesSession(session: SessionView, filter: SessionFilter): boolean {
   if (filter.kind === 'played' && session.status !== 'Played') return false;
   if (filter.kind === 'off' && !isOffWeek(session)) return false;
-  if (filter.game !== undefined && !session.games.some((game) => game.name === filter.game)) return false;
   if (filter.style !== undefined && !session.styles.includes(filter.style)) return false;
   const text = [...session.games.map((game) => game.name), ...session.planned, session.session ?? '', ...session.styles, session.notes ?? ''];
   return hasWords(text.join('\n'), filter.query);

@@ -6,7 +6,7 @@
 // either way the game gets a stand-in, a tinted tile with its initials.
 
 import type { GameArt, RecentSession } from '../types.ts';
-import { card, gameButton } from './card.ts';
+import { card, gameName } from './card.ts';
 import type { Ctx, Section } from './card.ts';
 import { initials, showsLastSession, siteName, tintSlot } from './data.ts';
 import { h, srOnly, time } from './dom.ts';
@@ -58,7 +58,7 @@ function latest(ctx: Ctx, session: RecentSession): HTMLElement {
     h(
       'div',
       { class: 'ls-info' },
-      h('h3', { class: 'ls-game' }, gameButton(ctx, first.name)),
+      h('h3', { class: 'ls-game' }, gameName(ctx, first.name)),
       h('p', { class: 'ls-play' }, playLine(ctx, first.name, first.play)),
       kind ? h('p', { class: 'ls-kind' }, kind) : null,
       extra ? h('p', { class: 'ls-notes' }, extra) : null,
@@ -72,7 +72,7 @@ function latest(ctx: Ctx, session: RecentSession): HTMLElement {
                 'li',
                 null,
                 art(other.name, other.art, 'small'),
-                h('span', { class: 'ls-also-text' }, gameButton(ctx, other.name), h('span', { class: 'ls-sub' }, playLine(ctx, other.name, other.play))),
+                h('span', { class: 'ls-also-text' }, gameName(ctx, other.name), h('span', { class: 'ls-sub' }, playLine(ctx, other.name, other.play))),
               ),
             ),
           )
@@ -96,7 +96,7 @@ function before(ctx: Ctx, session: RecentSession): HTMLElement {
           'li',
           null,
           art(game.name, game.art, 'small'),
-          h('span', { class: 'ls-also-text' }, gameButton(ctx, game.name), h('span', { class: 'ls-sub' }, playLine(ctx, game.name, game.play))),
+          h('span', { class: 'ls-also-text' }, gameName(ctx, game.name), h('span', { class: 'ls-sub' }, playLine(ctx, game.name, game.play))),
         ),
       ),
     ),

@@ -312,7 +312,14 @@ html.framed .page {
 /* On a phone a name is a tap target: at least 32px tall. */
 .rank .pick,
 .overdue .pick {
+  display: inline-block;
   min-height: 32px;
+  padding: 6px 0;
+}
+
+/* The same where names stand in a line of text: the padding of an inline box doesn't move the lines. */
+.sess .c-games .pick,
+.miles-games .pick {
   padding: 6px 0;
 }
 
@@ -1342,6 +1349,7 @@ a:hover .ga-name {
   flex: 0 1 auto;
   min-width: 0;
   min-height: 32px;
+  padding: 6px 0;
 }
 
 .strip-n {
@@ -1795,14 +1803,6 @@ a:hover .ga-name {
 
 .picked-x:hover {
   background: var(--wash);
-}
-
-/* Beside a game's chip: the link to its page. */
-.picked-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  font-size: 0.8125rem;
 }
 
 .status-tag,
@@ -2342,7 +2342,9 @@ html.framed:has(.modal[open]) .page {
   }
 
   .rank .pick,
-  .overdue .pick {
+  .overdue .pick,
+  .sess .c-games .pick,
+  .miles-games .pick {
     min-height: 0;
     padding: 0;
   }
@@ -2390,6 +2392,7 @@ html.framed:has(.modal[open]) .page {
   .strip-label .pick {
     flex: 1 1 auto;
     min-height: 0;
+    padding: 0;
   }
 
   .strip-edge.is-top {

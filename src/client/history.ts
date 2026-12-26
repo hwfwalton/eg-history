@@ -51,7 +51,6 @@ export function historyView(data: HistoryData): View {
     data,
     game: (name) => games.get(name),
     findSession: sessionIndex(data.sessions),
-    showGame: (name) => goToSessions((rows) => rows.some((row) => row.games.some((game) => game.name === name)), () => sessions.showGame(name)),
     showStyle: (style) => goToSessions((rows) => rows.some((row) => row.styles.includes(style)), () => sessions.showStyle(style)),
     showEverything: () => setRange(ALL_KEY),
   };
@@ -92,7 +91,7 @@ export function historyView(data: HistoryData): View {
   }
 
   /**
-   * Narrows the sessions table and goes there. A game picked from a whole-record card may have no
+   * Narrows the sessions table and goes there. A style picked from a whole-record card may have no
    * session in the selected range: then the range widens to the whole record instead of showing nothing.
    */
   function goToSessions(inRange: (rows: ReturnType<typeof sessionsIn>) => boolean, narrow: () => void): void {

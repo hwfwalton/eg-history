@@ -2,7 +2,7 @@
 // the stat tiles, the "due a return" list, the milestones and the footer.
 
 import type { HistoryData, Slice } from '../types.ts';
-import { card, gameButton } from './card.ts';
+import { card, gameName } from './card.ts';
 import type { Ctx, Section } from './card.ts';
 import { coversEverything, freeShare, nextSessionText, safeHref, subtitle } from './data.ts';
 import { append, button, h, time } from './dom.ts';
@@ -159,7 +159,7 @@ export function overdueCard(ctx: Ctx): Section {
           h(
             'tr',
             null,
-            h('th', { attrs: { scope: 'row' } }, gameButton(ctx, row.name)),
+            h('th', { attrs: { scope: 'row' } }, gameName(ctx, row.name)),
             h('td', { class: 'num' }, `${count(row.plays)}×`),
             h('td', { class: 'nowrap' }, time(row.last, formatMonth(row.last))),
             h(
@@ -212,7 +212,7 @@ export function milestonesCard(ctx: Ctx): Section {
             null,
             h('strong', { class: 'miles-name' }, row.session),
             time(row.date, formatDate(row.date)),
-            h('span', { class: 'miles-games' }, row.games.length > 0 ? row.games.join(', ') : 'Game not recorded'),
+            h('span', { class: 'miles-games' }, ...(row.games.length > 0 ? row.games.flatMap((name, index) => [index > 0 ? ', ' : null, gameName(ctx, name)]) : ['Game not recorded'])),
           ),
         ),
       ),

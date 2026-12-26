@@ -1,7 +1,7 @@
 // The two big tables: every row of the record in the selected range, and every game.
 
 import type { GameView, SessionView, Slice } from '../types.ts';
-import { card, searchBox } from './card.ts';
+import { card, gameName, searchBox } from './card.ts';
 import type { Ctx, Section } from './card.ts';
 import { coversEverything, defaultDir, filterSessions, matchesGame, sessionsIn, sortGames } from './data.ts';
 import type { GameSortKey, RowKind, SessionFilter, SortDir } from './data.ts';
@@ -18,8 +18,7 @@ const AUTO_HINT = 'Added by the bot from the announcement; not checked by hand';
 // ---------------------------------------------------------------------------------------------
 
 export interface SessionsSection extends Section {
-  /** Narrow the table to one game or one style (and clear the search, which could hide it). */
-  showGame(name: string): void;
+  /** Narrow the table to one style (and clear the search, which could hide it). */
   showStyle(style: string): void;
 }
 
@@ -29,7 +28,7 @@ const KINDS: readonly { kind: RowKind; label: string }[] = [
   { kind: 'all', label: 'All' },
 ];
 
-function gamesCell(session: SessionView): Child[] {
+function gamesCell(ctx: Ctx, session: SessionView): Child[] {
   const out: Child[] = [];
   const planned = session.planned.join(', ');
   if (session.status !== 'Played') {
@@ -39,7 +38,7 @@ function gamesCell(session: SessionView): Child[] {
     const list = h('span', { class: 'game-list' });
     session.games.forEach((game, index) => {
       const marker = playMarker(game.play);
-      const item = h('span', { class: 'game-item' }, game.name);
+      const item = h('span', { class: 'game-item' }, gameName(ctx, game.name));
       if (marker) append(item, ' ', h('span', { class: marker === 'new' ? 'marker is-new' : 'marker' }, marker));
       // A dot between games: a comma would trail after the marker.
       if (index > 0) append(list, h('span', { class: 'quiet sep' }, ' · '));
@@ -55,7 +54,7 @@ function gamesCell(session: SessionView): Child[] {
   return out;
 }
 
-function sessionRow(session: SessionView): HTMLTableRowElement {
+function sessionRow(ctx: Ctx, session: SessionView): HTMLTableRowElement {
   const played = session.status === 'Played';
   return h(
     'tr',
@@ -67,7 +66,7 @@ function sessionRow(session: SessionView): HTMLTableRowElement {
       session.session ?? '',
       session.auto ? h('span', { class: 'tag', attrs: { title: AUTO_HINT } }, 'auto') : null,
     ),
-    h('td', { class: 'c-games' }, ...gamesCell(session)),
+    h('td', { class: 'c-games' }, ...gamesCell(ctx, session)),
     h('td', { class: 'c-style' }, session.styles.join(', ')),
     h('td', { class: 'c-cost' }, session.cost ?? ''),
     h('td', { class: 'c-notes' }, session.notes ?? ''),
@@ -131,16 +130,7 @@ export function sessionsCard(ctx: Ctx): SessionsSection {
     if (!slice) return;
     const inRange = sessionsIn(ctx.data.sessions, slice);
     const rows = filterSessions(inRange, filter);
-    const pickedGame = filter.game === undefined ? undefined : ctx.game(filter.game);
     picked.replaceChildren(
-      ...(filter.game !== undefined
-        ? [
-            pickedChip('Game', filter.game, () => {
-              delete filter.game;
-            }),
-            ...(pickedGame ? [gameAnchor(pickedGame, { class: 'picked-link', attrs: { 'aria-label': `${pickedGame.name}: game page` } }, 'Game page')] : []),
-          ]
-        : []),
       ...(filter.style !== undefined
         ? [
             pickedChip('Style', filter.style, () => {
@@ -151,7 +141,7 @@ export function sessionsCard(ctx: Ctx): SessionsSection {
     );
     total.textContent = `${count(rows.length)} of ${count(inRange.length)}`;
     const visible = rows.slice(0, shown);
-    body.replaceChildren(...visible.map(sessionRow));
+    body.replaceChildren(...visible.map((session) => sessionRow(ctx, session)));
     table.hidden = rows.length === 0;
 
     after.replaceChildren();
@@ -184,7 +174,6 @@ export function sessionsCard(ctx: Ctx): SessionsSection {
   function show(change: () => void): void {
     filter.query = '';
     search.input.value = '';
-    delete filter.game;
     delete filter.style;
     change();
     shown = PAGE;
@@ -198,11 +187,6 @@ export function sessionsCard(ctx: Ctx): SessionsSection {
       frame.setScope(next.label);
       shown = PAGE;
       draw();
-    },
-    showGame(name) {
-      show(() => {
-        filter.game = name;
-      });
     },
     showStyle(style) {
       show(() => {

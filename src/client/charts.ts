@@ -3,7 +3,7 @@
 // need no redraw when the window changes.
 
 import type { Slice, YearSummary } from '../types.ts';
-import { card, emptyNote, expandButton, gameButton, legend, tableToggle } from './card.ts';
+import { card, emptyNote, expandButton, gameName, legend, tableToggle } from './card.ts';
 import type { Ctx, LegendItem, Section } from './card.ts';
 import { COSTS, UNKNOWN_MODE, coversEverything, inRange, modeOrder, modeSlot, yearsIn } from './data.ts';
 import { button, h, srOnly } from './dom.ts';
@@ -17,7 +17,7 @@ import { hoverTip, interactiveMarks, tipCard } from './tooltip.ts';
 // ---------------------------------------------------------------------------------------------
 
 interface RankRow {
-  /** The row's name, already a button. */
+  /** The row's name: a game's link, or a style's button. */
   name: HTMLElement;
   value: number;
   /** The figure in the last column, when the table has one. */
@@ -72,7 +72,7 @@ function rankTable(head: RankHead, rows: readonly RankRow[]): HTMLTableElement {
           ),
           hasAux ? h('td', { class: 'num rank-aux' }, row.aux === undefined ? '' : count(row.aux)) : null,
         );
-        const focusTarget = row.name instanceof HTMLButtonElement ? row.name : tr;
+        const focusTarget = row.name.matches('a, button') ? row.name : tr;
         hoverTip(tr, row.tip, focusTarget);
         return tr;
       }),
@@ -85,11 +85,11 @@ const TOP_GAMES = 15;
 
 type RankedGame = Slice['rankedGames'][number];
 
-/** The rows of the Most played ranking: a game's name (it opens its sessions), its sessions, and a tooltip. */
+/** The rows of the Most played ranking: a game's name (a link to its page), its sessions, and a tooltip. */
 function mostPlayedRows(ctx: Ctx, slice: Slice, entries: readonly RankedGame[]): RankRow[] {
   const everything = coversEverything(slice);
   return entries.map((entry) => ({
-    name: gameButton(ctx, entry.name),
+    name: gameName(ctx, entry.name),
     value: entry.plays,
     tip: () => {
       const game = ctx.game(entry.name);
